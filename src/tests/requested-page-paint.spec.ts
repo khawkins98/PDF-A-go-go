@@ -31,3 +31,26 @@ test('queued and composited offscreen pages do not complete the visible paint me
   await host.scrollIntoViewIfNeeded();
   await expect.poll(() => host.evaluate(el => (el as any).pdfViewer.getPerformanceMetrics().requestedPagePaintMs)).toBeGreaterThan(0);
 });
+
+test('a scoped link measures its target while an offscreen sibling stays pending', async ({ page }) => {
+  await page.route('**/scoped-embed', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><link rel="stylesheet" href="/pdf-a-go-go.css">
+      <script defer src="/pdf-a-go-go.js"></script>
+      <section style="position:absolute;top:300vh;width:100%">
+        <div id="summary" class="pdfagogo-container" data-default-page="2"
+          data-pdf-url="/example.pdf" data-debug="true"></div>
+      </section>
+      <section><div id="appendix" class="pdfagogo-container"
+        data-pdf-url="/example.pdf" data-debug="true"></div></section>`,
+  }));
+  await page.goto('/scoped-embed#pdf-viewer-appendix-page-3');
+  const metrics = (id: string) => page.locator(id).evaluate(el =>
+    (el as any).pdfViewer?.getPerformanceMetrics());
+  await expect.poll(async () => (await metrics('#appendix'))?.requestedPagePaintMs).toBeGreaterThan(0);
+  expect((await metrics('#appendix')).requestedPage).toBe(3);
+  await expect(page.locator('#summary .pdfagogo-goto-page')).toHaveValue('2');
+  expect(await metrics('#summary')).toMatchObject({ requestedPage: 2, requestedPagePaintMs: null });
+  await page.locator('#summary').scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await metrics('#summary')).requestedPagePaintMs).toBeGreaterThan(0);
+});
