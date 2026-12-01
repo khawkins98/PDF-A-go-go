@@ -7,6 +7,49 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 Releases are tagged in git (`v1.5`, `v1.6`, …); the `package.json` version is
 realigned with the tag as of 1.6.0.
 
+## [2.0.0] - 2026-12-01
+
+Existing script-tag embeds and single-viewer `#pdf-page-N` links continue to
+work. Self-hosted sites should upgrade the JavaScript, stylesheet and PDF.js
+worker together. [Upgrade an existing v1 embed](EMBEDDING.md#upgrading-an-existing-v1-embed)
+
+### Reading and sharing
+
+- Page sharing preserves the host query string and targets the intended viewer
+  on multi-PDF pages. If clipboard access fails, readers can copy the link
+  manually. [#43](https://github.com/khawkins98/PDF-A-go-go/pull/43)
+- Readers can copy a link to the selected search occurrence. On a revised
+  PDF, the viewer uses the quote and its surrounding text to locate the passage
+  or opens the saved page with an explanation.
+  [#47](https://github.com/khawkins98/PDF-A-go-go/pull/47)
+- Search counts individual occurrences, including repeated hits on a page. Next
+  and Previous highlight the selected occurrence and scroll it into view. API
+  consumers can still use `matchPages` for the distinct pages containing a hit.
+  [#42](https://github.com/khawkins98/PDF-A-go-go/pull/42)
+- Screen readers can navigate numbered headings and paragraphs on rendered PDF
+  pages with fully mapped structure tags. Untagged pages retain selectable text
+  in extraction order. [#45](https://github.com/khawkins98/PDF-A-go-go/pull/45)
+- Desktop Firefox users can operate the native PDF scrollbar. Scrolling the
+  wheel at either viewer edge still scrolls the host page.
+  [#41](https://github.com/khawkins98/PDF-A-go-go/pull/41)
+
+### Performance and builds
+
+- On the 827-page fixture, repeat searches for “liquefaction” fell from 1.76 s
+  to 29 ms and returned the same 71 occurrences. Cached page text added about
+  4 MiB to the retained renderer JavaScript heap on this fixture.
+  [#50](https://github.com/khawkins98/PDF-A-go-go/pull/50)
+
+- Deep links jump directly to the requested page. On the 827-page demo, the
+  median time to the first visible tile on page 600 fell from 9.38 s in v1.9.0
+  to 0.62 s in the v2 candidate across five fresh Chrome sessions per version.
+  Debug metrics expose this estimate as `requestedPagePaintMs`.
+  [Release comparison](https://github.com/khawkins98/PDF-A-go-go/issues/37#issuecomment-7321331890)
+  · [Metric definition](DOCUMENTATION.md#first-visible-pdf-content-on-the-requested-page)
+- Builds install the versions recorded in `yarn.lock`. Pull requests to the
+  integration branch run the production build, browser tests and bundle budgets.
+  [#40](https://github.com/khawkins98/PDF-A-go-go/pull/40)
+
 ## [1.9.0] - 2026-08-31
 
 ### Added

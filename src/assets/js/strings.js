@@ -21,9 +21,12 @@ export const defaultStrings = {
   download: 'Download PDF',
   enterFullscreen: 'Enter fullscreen',
   exitFullscreen: 'Exit fullscreen',
+  sharePassage: 'Copy passage link',
+  passageUnavailable: 'The exact passage could not be located. Showing page {page}.',
   shareLabel: 'Share link', // aria-label
   shareTitle: 'Copy link to this page', // title
   outline: 'Table of contents', // outline toggle + panel label
+  copyLinkManually: 'Copy the selected link manually.',
   linkCopied: 'Link copied', // transient screen-reader status
 
   // Search UI

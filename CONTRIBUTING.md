@@ -13,8 +13,8 @@ Open an issue at https://github.com/khawkins98/PDF-A-go-go/issues. Useful detail
 
 ## Proposing changes
 
-1. Fork and branch off `main`.
-2. **Use `yarn`, not `npm`.** There is no `package-lock.json` — the project uses yarn exclusively. `yarn install` to bootstrap.
+1. Branch from the release line you are targeting (`v2` for v2 work).
+2. Run `yarn install --frozen-lockfile` with Yarn Classic 1.22.22. Commit the updated `yarn.lock` with intentional dependency changes.
 3. `yarn test` runs the Playwright suite (it auto-runs `yarn build` first via the `pretest` hook).
 4. Open a draft PR while you iterate.
 

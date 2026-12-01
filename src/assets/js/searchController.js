@@ -9,6 +9,91 @@
  * @version 2.0.0
  */
 
+// PDF.js supplies positions per text item. Measure partial runs in their font,
+// scaling the advances to the width actually recorded in the document.
+function regionForRange(run, style, start, end, context) {
+  const { item } = run;
+  const fraction = offset => {
+    if (offset === 0) return 0;
+    if (offset === item.str.length) return 1;
+    context.font = `100px "${item.fontName}", ${style?.fontFamily || 'sans-serif'}`;
+    run.advance ??= context.measureText(item.str).width;
+    return run.advance
+      ? context.measureText(item.str.slice(0, offset)).width / run.advance
+      : offset / item.str.length;
+  };
+  const rtl = item.dir === 'rtl';
+  const from = (rtl ? 1 - fraction(end) : fraction(start)) * item.width;
+  const to = (rtl ? 1 - fraction(start) : fraction(end)) * item.width;
+  const [a, b, , , x, y] = item.transform;
+  const scale = Math.hypot(a, b) || 1;
+  const cos = a / scale;
+  const sin = b / scale;
+  const height = item.height || scale;
+  const bottom = height * (style?.descent ?? 0);
+  const top = height * (style?.ascent ?? 1);
+  const xs = [];
+  const ys = [];
+  for (const along of [from, to]) {
+    for (const up of [bottom, top]) {
+      xs.push(x + along * cos - up * sin);
+      ys.push(y + along * sin + up * cos);
+    }
+  }
+  return {
+    x: Math.min(...xs),
+    y: Math.min(...ys),
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys)
+  };
+}
+
+async function findOccurrences(pdf, pageIndex, pattern, context, cache) {
+  const cached = cache.pages.get(pageIndex);
+  if (cached !== undefined && cached.search(pattern) === -1) return [];
+  const page = await pdf.getPage(pageIndex + 1);
+  const { items, styles } = await page.getTextContent();
+  let text = '';
+  const runs = [];
+  for (const item of items) {
+    if (item.str) {
+      const start = text.length;
+      text += item.str;
+      runs.push({ item, start, end: text.length });
+    }
+    if (item.hasEOL) text += ' ';
+  }
+  // Keep only searchable strings. Matching pages still use fresh PDF geometry.
+  if (!cache.pages.has(pageIndex) && cache.pages.size < 4096 &&
+      cache.characters + text.length <= 4 * 1024 * 1024) {
+    cache.pages.set(pageIndex, text);
+    cache.characters += text.length;
+  }
+  const occurrences = [];
+  const viewport = page.getViewport({ scale: 1 });
+  let first = 0;
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    while (first < runs.length && runs[first].end <= start) first++;
+    const highlights = [];
+    for (let i = first; i < runs.length && runs[i].start < end; i++) {
+      const run = runs[i];
+      highlights.push(regionForRange(run, styles[run.item.fontName],
+        Math.max(0, start - run.start), Math.min(end, run.end) - run.start, context));
+    }
+    if (highlights.length) {
+      occurrences.push({
+        pageIndex, highlights, viewport, start,
+        quote: match[0],
+        before: text.slice(Math.max(0, start - 32), start).toWellFormed(),
+        after: text.slice(end, end + 32).toWellFormed()
+      });
+    }
+  }
+  return occurrences;
+}
+
 /**
  * SearchController manages search state and highlighting for a PDF viewer.
  *
@@ -42,8 +127,9 @@ export class SearchController {
     // Search state
     /** @type {Array<number>} Array of page indices (0-based) with matches */
     this.matchPages = [];
+    this.occurrences = [];
 
-    /** @type {number} Current match index in matchPages array */
+    /** @type {number} Current index in the ordered occurrences array */
     this.currentMatchIdx = 0;
 
     /** @type {Object<number, Array<Object>>} Highlights per page: { pageIndex: [{ x, y, width, height }, ...] } */
@@ -60,6 +146,7 @@ export class SearchController {
      * firing while an Enter-triggered search is still in flight) corrupting the
      * shared result arrays. */
     this._searchToken = 0;
+    this._textCache = { pages: new Map(), characters: 0 };
   }
 
   /**
@@ -67,6 +154,10 @@ export class SearchController {
    * @param {Object} pdf - PDF.js document
    */
   setPdf(pdf) {
+    if (this.pdf !== pdf) {
+      this.clearSearch();
+      this._textCache = { pages: new Map(), characters: 0 };
+    }
     this.pdf = pdf;
   }
 
@@ -94,83 +185,77 @@ export class SearchController {
    * @returns {Promise<void>}
    */
   async search(query) {
-    // Claim a token for this run. Any earlier in-flight search() becomes stale
-    // and must not write into the shared result arrays.
-    const token = ++this._searchToken;
-
-    this.matchPages = [];
-    this.currentMatchIdx = 0;
-    this.matchHighlights = {};
+    this.clearSearch();
+    const token = this._searchToken;
+    const pdf = this.pdf;
     this.lastQuery = query;
+    if (!pdf || !query?.trim()) return;
 
-    if (!this.pdf || !query) return;
-
-    const normalizedQuery = query.toLowerCase();
-    const numPages = this.pdf.numPages;
-    const batchSize = 10; // Process pages in batches for parallel loading
-
-    // Accumulate into locals; commit to the instance only if still current, so
-    // overlapping searches can't interleave pushes into the same arrays.
-    const localPages = [];
-    const localHighlights = {};
-
-    // Process a single page and return results
-    const searchPage = async (pageIndex) => {
-      const page = await this.pdf.getPage(pageIndex + 1);
-      const textContent = await page.getTextContent();
-      const items = textContent.items;
-      const text = items.map((item) => item.str).join(' ').toLowerCase();
-
-      if (text.includes(normalizedQuery)) {
-        // Compute bounding boxes for matches on this page
-        const boxes = [];
-        for (let j = 0; j < items.length; j++) {
-          const item = items[j];
-          const itemText = item.str.toLowerCase();
-          const idx = itemText.indexOf(normalizedQuery);
-          if (idx !== -1) {
-            const x = item.transform[4];
-            const y = item.transform[5];
-            const h = item.height || 12;
-            boxes.push({ x, y, width: item.width, height: h });
-          }
-        }
-        return { pageIndex, boxes };
+    const words = query.trim().split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const pattern = new RegExp(words.join('\\s+'), 'giu');
+    const context = document.createElement('canvas').getContext('2d');
+    const occurrences = [];
+    const batchSize = 10;
+    for (let start = 0; start < pdf.numPages; start += batchSize) {
+      const batch = [];
+      for (let index = start; index < Math.min(start + batchSize, pdf.numPages); index++) {
+        batch.push(findOccurrences(pdf, index, pattern, context, this._textCache));
       }
-      return null;
-    };
-
-    // Process pages in parallel batches
-    for (let batchStart = 0; batchStart < numPages; batchStart += batchSize) {
-      // Abandon if a newer search has started.
-      if (token !== this._searchToken) return;
-
-      const batchEnd = Math.min(batchStart + batchSize, numPages);
-      const batchPromises = [];
-
-      for (let i = batchStart; i < batchEnd; i++) {
-        batchPromises.push(searchPage(i));
+      let pages;
+      try {
+        pages = await Promise.all(batch);
+      } catch (error) {
+        // Destroying the previous PDF may reject its pending extraction.
+        if (token !== this._searchToken) return;
+        throw error;
       }
-
-      const batchResults = await Promise.all(batchPromises);
-
-      // A newer search may have started while this batch was loading.
       if (token !== this._searchToken) return;
-
-      // Collect results from this batch
-      for (const result of batchResults) {
-        if (result) {
-          localPages.push(result.pageIndex);
-          localHighlights[result.pageIndex] = result.boxes;
-        }
+      for (const page of pages) {
+        for (const occurrence of page) occurrences.push(occurrence);
       }
     }
+    this.occurrences = occurrences;
+    for (const { pageIndex, highlights } of occurrences) {
+      if (!this.matchHighlights[pageIndex]) {
+        this.matchPages.push(pageIndex);
+        this.matchHighlights[pageIndex] = [];
+      }
+      this.matchHighlights[pageIndex].push(...highlights);
+    }
+  }
 
-    // Still the current search — commit the results (sorted into page order).
-    if (token !== this._searchToken) return;
-    localPages.sort((a, b) => a - b);
-    this.matchPages = localPages;
-    this.matchHighlights = localHighlights;
+  // Context disambiguates repeated text across editions. Only use the saved
+  // offset as a tie-breaker within the same PDF revision.
+  selectedPassage() {
+    const hit = this.occurrences[this.currentMatchIdx];
+    if (!hit || this.prevMatchPage !== hit.pageIndex) return null;
+    const { quote, before, after, start, pageIndex } = hit;
+    return { quote, before, after, start, page: pageIndex + 1,
+      document: this.pdf.fingerprints?.join('/') || '' };
+  }
+
+  async restorePassage(selector) {
+    const search = this.search(selector.quote);
+    const token = this._searchToken;
+    try {
+      await search;
+    } catch {
+      // Text extraction can fail while the saved page remains readable.
+      return token === this._searchToken ? -1 : null;
+    }
+    if (token !== this._searchToken) return null;
+    return this.locatePassage(selector);
+  }
+
+  locatePassage(selector) {
+    const candidates = [];
+    for (const [index, hit] of this.occurrences.entries()) {
+      if (hit.quote !== selector.quote || hit.before !== selector.before || hit.after !== selector.after) continue;
+      if (selector.document && selector.document === this.pdf.fingerprints?.join('/') &&
+          hit.pageIndex + 1 === selector.page && hit.start === selector.start) return index;
+      candidates.push(index);
+    }
+    return candidates.length === 1 ? candidates[0] : -1;
   }
 
   /**
@@ -178,7 +263,7 @@ export class SearchController {
    * @returns {number}
    */
   getMatchCount() {
-    return this.matchPages.length;
+    return this.occurrences.length;
   }
 
   /**
@@ -186,7 +271,7 @@ export class SearchController {
    * @returns {number}
    */
   getCurrentMatchNumber() {
-    return this.matchPages.length > 0 ? this.currentMatchIdx + 1 : 0;
+    return this.occurrences.length > 0 ? this.currentMatchIdx + 1 : 0;
   }
 
   /**
@@ -196,18 +281,15 @@ export class SearchController {
    * @returns {{ pageNum: number, highlights: Array }|null} Match info or null if no matches
    */
   goToMatch(idx) {
-    if (this.matchPages.length === 0) {
+    if (this.occurrences.length === 0) {
       this._updateHighlights({});
       return null;
     }
 
     // Wrap around
-    this.currentMatchIdx = ((idx % this.matchPages.length) + this.matchPages.length) % this.matchPages.length;
-    const pageIdx = this.matchPages[this.currentMatchIdx];
+    this.currentMatchIdx = ((idx % this.occurrences.length) + this.occurrences.length) % this.occurrences.length;
+    const { pageIndex: pageIdx, highlights, viewport } = this.occurrences[this.currentMatchIdx];
     const pageNum = pageIdx + 1; // 1-based for display
-
-    // Get highlights for this page
-    const highlights = this.matchHighlights[pageIdx] || [];
 
     // Update highlights (only current match page)
     const highlightMap = {};
@@ -223,7 +305,9 @@ export class SearchController {
     // Rerender current page with highlights
     this._rerenderPage(pageIdx);
 
-    return { pageNum, highlights };
+    const box = highlights[0];
+    const [x, y] = viewport.convertToViewportPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return { pageNum, highlights, position: { x: x / viewport.width, y: y / viewport.height } };
   }
 
   /**
@@ -246,10 +330,12 @@ export class SearchController {
    * Clear all search state and highlights.
    */
   clearSearch() {
+    this._searchToken++;
     const pageToClear = this.prevMatchPage;
 
     this.lastQuery = '';
     this.matchPages = [];
+    this.occurrences = [];
     this.currentMatchIdx = 0;
     this.matchHighlights = {};
     this.prevMatchPage = null;
@@ -324,7 +410,7 @@ export class SearchController {
    * @returns {boolean}
    */
   hasMatches() {
-    return this.matchPages.length > 0;
+    return this.occurrences.length > 0;
   }
 
   /**

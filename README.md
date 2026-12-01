@@ -27,6 +27,8 @@ CORS headers that allow your page to fetch it. The script initializes containers
 automatically; no JavaScript setup is needed. For self-hosting, deploy the built
 JS, CSS and worker together; see [hosting and CSP](EMBEDDING.md#hosting-and-content-security-policy).
 
+Existing installations can follow the [v1 upgrade notes](EMBEDDING.md#upgrading-an-existing-v1-embed).
+
 ## Configure the viewer
 
 Use `data-*` attributes for the starting page, controls, themes and language.
@@ -42,8 +44,8 @@ This is a read-only viewer: no annotations, form filling, password prompt,
 thumbnail sidebar, rotation or print control. Outline navigation works for PDFs
 with bookmarks; users can download the PDF to print it.
 
-Use modern evergreen browsers. The automated browser suite targets Chromium;
-validate your Firefox/Safari versions and mobile devices before deployment.
+Use modern evergreen browsers. CI runs the full Chromium suite and a focused
+Firefox scrollbar check. Validate Safari and mobile devices for your deployment.
 Restrictive hosts may need CSP changes, including inline styles; read the
 [hosting recipe](EMBEDDING.md#hosting-and-content-security-policy) before adopting it.
 
@@ -61,7 +63,7 @@ To reduce PDF transfer sizes before embedding, see the companion
 ## Development
 
 ```sh
-yarn install
+yarn install --frozen-lockfile
 yarn dev       # Dev server on port 9000
 yarn test      # Builds, starts a server and runs Playwright
 ```

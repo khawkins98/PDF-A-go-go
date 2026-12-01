@@ -213,7 +213,9 @@ class ViewerInstance {
 
 ### SearchController
 
-Each instance has its own `SearchController` for isolated search.
+Each instance has its own `SearchController`. Counts and navigation indexes refer to individual, non-overlapping occurrences in document order, including repeated text on one page. Queries are literal and case-insensitive, and whitespace in a phrase can span line breaks. The toolbar brings the first region of the selected occurrence into view at the current zoom. Regions within a PDF text item use estimated character advances.
+
+`matchPages` still lists distinct matching pages. `getHighlights(pageIndex)` returns all matching regions on that page. Navigation returns and paints only the selected occurrence’s regions, plus a normalized page position for scrolling. Clearing or replacing a search discards pending results.
 
 ```javascript
 class SearchController {
@@ -233,9 +235,9 @@ class SearchController {
   search(query): Promise<void>              // Full-text search
   getMatchCount(): number
   getCurrentMatchNumber(): number           // 1-based for display
-  goToMatch(idx): { pageNum, highlights } | null
-  nextMatch(): { pageNum, highlights } | null
-  prevMatch(): { pageNum, highlights } | null
+  goToMatch(idx): { pageNum, highlights, position } | null
+  nextMatch(): { pageNum, highlights, position } | null
+  prevMatch(): { pageNum, highlights, position } | null
   clearSearch(): void
   getHighlights(pageIndex): Array
   setHighlights(pageIndex, highlights): void
@@ -689,7 +691,9 @@ Enable `data-debug="true"` for a floating metrics overlay:
 const metrics = viewer.getPerformanceMetrics();
 // Returns:
 {
-  initialRenderTime: 1234,           // ms
+  requestedPage: 1,                  // One-based startup destination
+  requestedPagePaintMs: 305,         // From navigation time origin, null while pending
+  initialRenderTime: 72,             // Placeholder setup and queuing duration in ms
   averageHighResRenderTime: 120,     // ms
   totalPagesRendered: 10,
   totalHighResUpgrades: 8,
@@ -700,6 +704,54 @@ const metrics = viewer.getPerformanceMetrics();
 ```
 
 Performance thresholds for tests: Desktop < 5s initial render, Mobile < 10s (with CPU throttling).
+
+#### First visible PDF content on the requested page
+
+Read `document.querySelector('.pdfagogo-container').pdfViewer.getPerformanceMetrics()`
+after initialization with debugging enabled. The startup destination follows the viewer’s
+initial fragment, configured default page, then page 1. The measurement stays pending
+until a rendered PDF tile from that destination is drawn with positive opacity and
+overlaps both the viewer’s scroll area and the browser viewport in a foreground tab.
+The sample is taken on the next animation frame after observing that overlap,
+allowing a paint opportunity. It estimates the first visible PDF content. A tile
+may contain whitespace, and the browser does not report physical screen presentation
+or whether another element obscures the tile. The recorded value stays fixed as
+the reader navigates. Times use the host navigation’s performance time origin,
+including time spent before initializing a dynamically added viewer.
+
+The 827-page demo produced these baseline timings in milliseconds. Each sample
+used a fresh Playwright browser context, the production build on localhost,
+a 1280 × 720 viewport at DPR 1 and no CPU or network throttling. Measurements
+were taken on Apple M5, macOS 27.0, headless Chromium 151.0.7922.34,
+Playwright 1.62.1 and Node 24.18.0 against v2 commit `b583cbe` plus instrumentation.
+
+| Requested page | Navigation to first visible PDF tile, five runs (ms) | Median (ms) | Median placeholder setup and queue duration (ms) |
+| --- | --- | ---: | ---: |
+| 1 | 284, 319, 326, 278, 304 | 304 | 72 |
+| 600 | 10704, 9491, 9405, 10501, 9374 | 9491 | 72 |
+
+A second five-run series used the same fixture, machine, browser, viewport,
+fresh contexts and sequential execution. It combined the same instrumentation
+with v2 `ffbf8fb` and the page-sharing changes at `db36a72`. Those changes
+restore deep links with immediate scrolling to the target.
+
+| Requested page | Navigation to first visible PDF tile, five runs (ms) | Median (ms) | Median placeholder setup and queue duration (ms) |
+| --- | --- | ---: | ---: |
+| 1 | 375, 292, 342, 281, 324 | 324 | 74 |
+| 600 | 583, 479, 530, 431, 450 | 479 | 74 |
+
+The page-600 median fell from 9.49 s to 0.48 s (95%). Page 1 took 0.32 s
+in the second series, compared with 0.30 s in the first. The multi-second
+deep-link delay disappeared with the combined navigation changes. This
+comparison does not isolate individual code changes. Keep eager placeholders
+on this evidence. Retain the requested-page measurement to catch regressions.
+
+To repeat, run `yarn build`, start `yarn test:serve` and run
+`yarn playwright test requested-page-paint --repeat-each=5 --workers=1`.
+The two large-document tests print the timing samples. A third test verifies
+that an offscreen viewer stays pending until it enters the viewport. The scoped-link
+test checks that the target viewer measures the linked page while its offscreen
+sibling stays pending on its own default page.
 
 ## Accessibility
 
@@ -725,6 +777,21 @@ Performance thresholds for tests: Desktop < 5s initial render, Mobile < 10s (wit
 - Loading progress is announced as a percentage
 
 ### Visible accessibility controls
+
+On rendered PDF pages, the viewer exposes numbered PDF heading tags (H1–H6)
+and paragraphs in the order of the document's structure tree. It links each
+structure entry to the corresponding selectable text using PDF marked-content
+IDs. The same text spans support selection and screen-reader navigation.
+Untagged pages and pages with incompletely mapped text retain PDF extraction
+order. Heading navigation covers pages whose text layers are currently loaded.
+
+To check the two-column sample with a screen reader, open
+`/tests/tagged-headings.html` on the local viewer server. Jump to “Upper reach”
+using heading navigation. Reading forward should give “Rain fills the channel.”
+then “Alder roots hold the soil.” before the heading “Lower reach”. The right
+column should continue with “Tides shape the banks.” and “Reeds shelter small
+fish.” Open `/tests/untagged-headings.html` for the visually identical sample without tags.
+Its PDF text should remain readable in drawing order, without PDF headings.
 
 When `data-show-accessibility-controls-visibly="true"` (default), a collapsible `<details>` element below the viewer lists keyboard shortcuts. You can hide it without affecting keyboard or screen reader support.
 
@@ -782,7 +849,7 @@ yarn playwright test src/tests/zoom.spec.ts  # Terminal 2
 ### Build commands
 
 ```bash
-yarn install          # Install dependencies
+yarn install --frozen-lockfile  # Install the locked dependencies
 yarn dev              # Dev server on port 9000 with live reload
 yarn build            # Production build to /dist
 ```
@@ -804,13 +871,42 @@ yarn build            # Production build to /dist
 
 ### GitHub Pages CI
 
-The `gh-pages.yml` workflow automatically deploys to GitHub Pages on push to `main`:
+The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to GitHub Pages on pushes to `main`:
 
 1. Checkout repository
 2. Install dependencies (`yarn install --frozen-lockfile`)
-3. Install Playwright browsers (Chromium)
+3. Install Playwright browsers (Chromium and Firefox)
 4. Build and test (`yarn test` -- builds, starts server, runs Playwright)
-5. Deploy `dist/` to `gh-pages` branch
+5. Check bundle size (`yarn size`)
+6. On pushes to `main`, deploy `dist/` to `gh-pages` branch
+
+### Release checks and rollback
+
+1. Record the candidate SHA and the current `main` SHA on the cutover PR. At
+   release preparation, `main` was `2596d3f2aaabdb76626c72b77e58f71130d1175c`
+   (v1.9.0). The successful Pages build used `gh-pages` commit `98ff399b`,
+   whose deployment message identifies that source revision. Refresh these
+   references before approving a cutover.
+2. From a clean checkout run `yarn install --frozen-lockfile`,
+   `yarn playwright install --with-deps chromium firefox`, `yarn test` and
+   `yarn size`. Record test counts and both gzip measurements for that SHA.
+   Check the README embed and open an existing single-viewer page link in a
+   fresh tab. On a two-viewer host, copy a link to the second occurrence of
+   a phrase and open it in a fresh tab. Confirm the selected passage and sibling
+   viewer state, then exercise the changed-PDF fallback. Record actual browser and screen-reader coverage, including
+   pending manual checks, in the [release tracker](https://github.com/khawkins98/PDF-A-go-go/issues/37).
+3. If rollback is needed, branch from current `origin/main` and revert the
+   cutover commit. Use `git revert -m 1 <merge-sha>` for a merge commit whose
+   first parent is the previous `main`, or `git revert <squash-sha>` for a
+   squash commit. Open a PR to `main` for review. For an immediate rollback,
+   `git diff --exit-code <pre-cutover-main-sha> HEAD` should report an identical
+   tree. If later changes landed, review the differences to preserve them.
+4. Verify the rollback build, browser tests and size budgets. After approval
+   and merge, confirm the Pages deployment references the revert revision and
+   reopen a legacy link on the deployed site. If readers received v2 passage or
+   multi-viewer links, provide the single-viewer host URL with a legacy
+   `#pdf-page-N` fragment for the duration of a v1 rollback. Self-hosted embedders can restore
+   the previous JS, CSS and worker together from their saved release artifacts.
 
 ### File structure
 

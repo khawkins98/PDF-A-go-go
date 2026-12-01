@@ -56,17 +56,55 @@ shows language switching.
 Each viewer gets its own state, so zoom and search in one don't affect the other:
 
 ```html
-<div class="pdfagogo-container" data-pdf-url="./chapter-1.pdf"></div>
-<div class="pdfagogo-container" data-pdf-url="./chapter-2.pdf"></div>
+<div id="chapter-one" class="pdfagogo-container" data-pdf-url="./chapter-1.pdf"></div>
+<div id="chapter-two" class="pdfagogo-container" data-pdf-url="./chapter-2.pdf"></div>
 ```
 
 ## Link directly to a page
 
-Append `#pdf-page-N` to any URL hosting the viewer and it'll open to that page:
+For a single viewer, append a one-based page number, such as
+`docs.html?edition=2026#pdf-page-42`. Share preserves the host query string.
 
-```
-https://yoursite.com/docs.html#pdf-page-42
-```
+On a page with several viewers, give each container a unique, stable HTML
+`id`. For example, the Share button for page 3 of a container with
+`id="appendix"` copies `docs.html?edition=2026#pdf-viewer-appendix-page-3`.
+Other viewers keep their configured starting pages. Automatically initialized
+containers without explicit IDs use their position in document order, so
+reordering them can change the destination of an old link.
+
+If the browser blocks clipboard access, Share selects the link in a text
+field for manual copying. The `copyLinkManually` string localizes its label
+and screen-reader announcement.
+
+### Share a passage
+
+Search the PDF, use Next or Previous to select the occurrence, then choose
+**Copy passage link** in the search controls. The toolbar’s **Share link**
+button still copies the current page. Both actions preserve the host query
+string and use the same clipboard fallback.
+
+A passage link includes the selected quote, short excerpts of surrounding text on
+either side, a PDF fingerprint and its original page and offset in the URL
+fragment. Anyone receiving the link can read the quote and context. Opening
+it highlights the passage in the intended viewer. If a revised PDF has one
+exact match for the quote and its context, the viewer follows it to its new
+page. If the context changed or matches several passages, the viewer opens
+the saved page and displays a localized explanation. If that page was removed,
+it opens the last available page. Customize the labels with `sharePassage`
+and `passageUnavailable` (which accepts `{page}`).
+
+## Upgrading an existing v1 embed
+
+Keep your stylesheet, deferred script and `.pdfagogo-container` markup. For
+self-hosted installations, replace the JS, CSS and worker together from the same
+build. Existing single-viewer links such as `report.html#pdf-page-3` continue
+to open page 3. Preserve the host URL, its fragment and the PDF's page numbering
+when migrating. To share with a recipient still running v1, use a single-viewer
+host and its page link. Passage links and viewer-specific links require v2.
+Public `goToPage(3)` also uses one-based page numbers.
+
+Search counters now refer to individual occurrences. Integrations that need
+the distinct matching pages can continue to read `matchPages` on the search controller.
 
 ## Hosting and content security policy
 
