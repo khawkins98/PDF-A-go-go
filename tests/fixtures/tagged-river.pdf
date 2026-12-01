@@ -1,0 +1,92 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 6 0 R /MarkInfo << /Marked true >> /Lang (en) >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 1 /Kids [3 0 R] >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R /StructParents 0 >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 521 >>
+stream
+/H1 <</MCID 0>> BDC
+BT /F1 18 Tf 42 734 Td (River survey) Tj ET
+EMC
+/H2 <</MCID 1>> BDC
+BT /F1 18 Tf 42 680 Td (Upper reach) Tj ET
+EMC
+/H2 <</MCID 2>> BDC
+BT /F1 18 Tf 310 680 Td (Lower reach) Tj ET
+EMC
+/P <</MCID 3>> BDC
+BT /F1 12 Tf 42 650 Td (Rain fills the channel.) Tj ET
+EMC
+/P <</MCID 4>> BDC
+BT /F1 12 Tf 310 650 Td (Tides shape the banks.) Tj ET
+EMC
+/P <</MCID 5>> BDC
+BT /F1 12 Tf 42 625 Td (Alder roots hold the soil.) Tj ET
+EMC
+/P <</MCID 6>> BDC
+BT /F1 12 Tf 310 625 Td (Reeds shelter small fish.) Tj ET
+EMC
+endstream
+endobj
+6 0 obj
+<< /Type /StructTreeRoot /K [7 0 R] /ParentTree 8 0 R /ParentTreeNextKey 1 >>
+endobj
+7 0 obj
+<< /Type /StructElem /S /Document /P 6 0 R /K [9 0 R 10 0 R 12 0 R 14 0 R 11 0 R 13 0 R 15 0 R] >>
+endobj
+8 0 obj
+<< /Nums [0 [9 0 R 10 0 R 11 0 R 12 0 R 13 0 R 14 0 R 15 0 R]] >>
+endobj
+9 0 obj
+<< /Type /StructElem /S /H1 /P 7 0 R /Pg 3 0 R /K 0 >>
+endobj
+10 0 obj
+<< /Type /StructElem /S /H2 /P 7 0 R /Pg 3 0 R /K 1 >>
+endobj
+11 0 obj
+<< /Type /StructElem /S /H2 /P 7 0 R /Pg 3 0 R /K 2 >>
+endobj
+12 0 obj
+<< /Type /StructElem /S /P /P 7 0 R /Pg 3 0 R /K 3 >>
+endobj
+13 0 obj
+<< /Type /StructElem /S /P /P 7 0 R /Pg 3 0 R /K 4 >>
+endobj
+14 0 obj
+<< /Type /StructElem /S /P /P 7 0 R /Pg 3 0 R /K 5 >>
+endobj
+15 0 obj
+<< /Type /StructElem /S /P /P 7 0 R /Pg 3 0 R /K 6 >>
+endobj
+xref
+0 16
+0000000000 65535 f 
+0000000009 00000 n 
+0000000120 00000 n 
+0000000177 00000 n 
+0000000320 00000 n 
+0000000390 00000 n 
+0000000961 00000 n 
+0000001054 00000 n 
+0000001168 00000 n 
+0000001249 00000 n 
+0000001319 00000 n 
+0000001390 00000 n 
+0000001461 00000 n 
+0000001531 00000 n 
+0000001601 00000 n 
+0000001671 00000 n 
+trailer
+<< /Size 16 /Root 1 0 R >>
+startxref
+1741
+%%EOF
