@@ -7,7 +7,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 Releases are tagged in git (`v1.5`, `v1.6`, …); the `package.json` version is
 realigned with the tag as of 1.6.0.
 
-## 2.0.0 (unreleased)
+## [2.0.0] - 2026-12-01
 
 Existing script-tag embeds and single-viewer `#pdf-page-N` links continue to
 work. Self-hosted sites should upgrade the JavaScript, stylesheet and PDF.js
