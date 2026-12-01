@@ -32,9 +32,33 @@ export function orderTaggedText(tree, groups, runCount) {
   const root = document.createDocumentFragment();
   if (!visit(tree, root) || used.size !== runCount) return null;
   for (const [parent, child] of blocks) parent.appendChild(child);
-  // A page tree may reference a heading whose text is on another page.
-  for (const empty of root.querySelectorAll('h1:empty,h2:empty,h3:empty,h4:empty,h5:empty,h6:empty,p:empty')) {
-    empty.remove();
+  // Give assistive technology a bounding box at the printed passage, so a
+  // heading jump scrolls to the text even when it is below the visible area.
+  // Lay out inner blocks first. Each child initially has page-local coordinates.
+  const semanticBlocks = Array.from(root.querySelectorAll('h1,h2,h3,h4,h5,h6,p'));
+  for (const block of semanticBlocks.reverse()) {
+    if (!block.childElementCount) {
+      block.remove();
+      continue;
+    }
+    const children = Array.from(block.children);
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const child of children) {
+      const x = parseFloat(child.style.left);
+      const y = parseFloat(child.style.top);
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x + (parseFloat(child.style.width) || 0));
+      bottom = Math.max(bottom, y + (parseFloat(child.style.height || child.style.fontSize) || 0));
+    }
+    Object.assign(block.style, {
+      left: `${left}px`, top: `${top}px`,
+      width: `${right - left}px`, height: `${bottom - top}px`,
+    });
+    for (const child of children) {
+      child.style.left = `${parseFloat(child.style.left) - left}px`;
+      child.style.top = `${parseFloat(child.style.top) - top}px`;
+    }
   }
   return root;
 }

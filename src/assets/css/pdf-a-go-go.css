@@ -690,7 +690,8 @@
   margin: 0;
   padding: 0;
   font: inherit;
-  position: static;
+  position: absolute;
+  pointer-events: none;
 }
 .pdfagogo-text-layer span {
   color: transparent;

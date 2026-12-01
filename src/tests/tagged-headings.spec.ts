@@ -15,6 +15,8 @@ for (const tagged of [true, false]) {
     if (tagged) {
       await expect(layer.getByRole('heading', { name: 'River survey', level: 1 })).toHaveCount(1);
       await expect(layer.getByRole('heading', { level: 2 })).toHaveText(['Upper reach', 'Lower reach']);
+      const lower = layer.getByRole('heading', { name: 'Lower reach' });
+      expect(await lower.boundingBox()).toEqual(await lower.locator('span').boundingBox());
     }
 
     // Chromium's native AX tree distinguishes headings from their text leaves.
