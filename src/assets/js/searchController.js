@@ -201,7 +201,14 @@ export class SearchController {
       for (let index = start; index < Math.min(start + batchSize, pdf.numPages); index++) {
         batch.push(findOccurrences(pdf, index, pattern, context, this._textCache));
       }
-      const pages = await Promise.all(batch);
+      let pages;
+      try {
+        pages = await Promise.all(batch);
+      } catch (error) {
+        // Destroying the previous PDF may reject its pending extraction.
+        if (token !== this._searchToken) return;
+        throw error;
+      }
       if (token !== this._searchToken) return;
       for (const page of pages) {
         for (const occurrence of page) occurrences.push(occurrence);

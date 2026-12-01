@@ -154,9 +154,11 @@ export class ViewerInstance {
       this._uiCleanup = null;
     }
 
-    // Clear search highlights
+    // Release cached text and invalidate pending searches before destroying the PDF.
     if (this.searchController) {
-      this.searchController.clearHighlights();
+      this.searchController.setPdf(null);
+      this.searchController.setViewer(null);
+      this.searchController.setTileManager(null);
       this.searchController = null;
     }
 

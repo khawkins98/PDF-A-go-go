@@ -122,3 +122,20 @@ test('warm searches skip known misses and forget them when the PDF changes', asy
   expect(observations.rtlBox.x).toBeGreaterThan(0);
   expect(observations.rtlBox.x + observations.rtlBox.width).toBeCloseTo(100);
 });
+
+test('destroy releases retained search state and cancels pending extraction', async ({ page }) => {
+  const state = await page.locator('#pdfagogo-container').evaluate(async (el: any) => {
+    const instance = el._pdfagogoInstance;
+    const controller = instance.searchController;
+    await controller.search('beacon');
+    let reject!: (error: Error) => void;
+    controller.pdf.getPage = () => new Promise((_, fail) => { reject = fail; });
+    const search = controller.search('beacon');
+    instance.destroy();
+    reject(new Error('document destroyed'));
+    await search;
+    return [controller.pdf, controller.viewer, controller.tileManager,
+      controller.getMatchCount(), controller._textCache.pages.size];
+  });
+  expect(state).toEqual([null, null, null, 0, 0]);
+});
