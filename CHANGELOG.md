@@ -36,10 +36,11 @@ worker together. [Upgrade an existing v1 embed](EMBEDDING.md#upgrading-an-existi
 ### Performance and builds
 
 - Deep links jump directly to the requested page. On the 827-page demo, the
-  median time to the first visible tile on page 600 fell from 9.49 s to 0.48 s
-  in a five-run comparison before and after the navigation change during v2
-  development. Debug metrics expose this estimate as `requestedPagePaintMs`.
-  [Benchmark conditions and results](DOCUMENTATION.md#first-visible-pdf-content-on-the-requested-page)
+  median time to the first visible tile on page 600 fell from 9.38 s in v1.9.0
+  to 0.62 s in the v2 candidate across five fresh Chrome sessions per version.
+  Debug metrics expose this estimate as `requestedPagePaintMs`.
+  [Release comparison](https://github.com/khawkins98/PDF-A-go-go/issues/37#issuecomment-7321331890)
+  · [Metric definition](DOCUMENTATION.md#first-visible-pdf-content-on-the-requested-page)
 - Builds install the versions recorded in `yarn.lock`. Pull requests to the
   integration branch run the production build, browser tests and bundle budgets.
   [#40](https://github.com/khawkins98/PDF-A-go-go/pull/40)
