@@ -336,7 +336,7 @@ export function showError(message, targetContainer, strings = defaultStrings) {
  *
  */
 import { RequestedPagePaint } from './requestedPagePaint.js';
-import { pageLink, linkedPage } from './pageLinks.js';
+import { pageLink, linkedPage, passageLink, linkedDestination } from './pageLinks.js';
 import { setupSearchControls } from './search.js';
 import { defaultStrings, format } from './strings.js';
 
@@ -579,6 +579,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   // Share button
   // Icons from Lucide (https://lucide.dev) - MIT License
   const shareBtn = toolbar.querySelector(".pdfagogo-share");
+  let copyPassage;
   if (shareBtn) {
     const originalHTML = shareBtn.innerHTML;
     const manualLink = document.createElement('input');
@@ -587,8 +588,8 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     manualLink.setAttribute('aria-label', t.copyLinkManually);
     shareBtn.after(manualLink);
     let resetTimer;
-    shareBtn.onclick = async () => {
-      const url = pageLink(container, currentPage).href;
+    const copyLink = async url => {
+      if (shareBtn.disabled) return;
       clearTimeout(resetTimer);
       shareBtn.disabled = true;
       shareBtn.innerHTML = originalHTML;
@@ -615,6 +616,8 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
         shareBtn.classList.remove("copied");
       }, 1500);
     };
+    shareBtn.onclick = () => copyLink(pageLink(container, currentPage).href);
+    copyPassage = passage => copyLink(passageLink(container, passage).href);
   }
 
   // Download button
@@ -784,7 +787,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   });
 
   // Initialize search controls (delegated to search module)
-  setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber);
+  const searchUI = setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage);
 
   // Keyboard navigation for accessibility
   container.addEventListener("keydown", function (event) {
@@ -831,14 +834,56 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
       (defaultPage >= 1 && defaultPage <= pdf.numPages ? defaultPage : 1);
     viewer.tileRenderer.requestedPaint = new RequestedPagePaint(requestedPage, viewer.scrollContainer);
   }
-  function goToHashPage() {
-    const pageNum = getPageFromHash();
-    if (pageNum) {
-      baseSetPageByNumber(pageNum);
-      if (document.querySelectorAll('.pdfagogo-container').length > 1) {
-        container.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  const passageNotice = document.createElement('div');
+  passageNotice.setAttribute('role', 'status');
+  passageNotice.hidden = true;
+  toolbar.after(passageNotice);
+
+  let pendingRestore;
+  function cancelRestore() {
+    if (pendingRestore && instance.searchController.getLastQuery() === pendingRestore.quote) {
+      instance.searchController.clearSearch();
+    }
+    pendingRestore = null;
+    passageNotice.hidden = true;
+    passageNotice.textContent = '';
+  }
+  cleanupFns.push(cancelRestore);
+  const dismissNotice = () => { passageNotice.hidden = true; };
+  container.addEventListener('input', dismissNotice);
+  cleanupFns.push(() => container.removeEventListener('input', dismissNotice));
+
+  async function goToHashPage() {
+    cancelRestore();
+    const destination = linkedDestination(container, pdf.numPages);
+    if (!destination) return;
+    const { page: pageNum, passage: selector } = destination;
+    baseSetPageByNumber(pageNum);
+    if (document.querySelectorAll('.pdfagogo-container').length > 1) {
+      container.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+    setPageSource('hash');
+    if (!selector) return;
+    searchUI?.clearSearch();
+    pendingRestore = selector;
+    const hash = window.location.hash;
+    const controller = instance.searchController;
+    const index = await controller.restorePassage(selector);
+    if (pendingRestore !== selector) return;
+    pendingRestore = null;
+    if (index === null || hash !== window.location.hash) return;
+    if (index >= 0) {
+      if (searchUI) {
+        searchUI.showPassage(selector.quote, index);
+      } else {
+        const match = controller.goToMatch(index);
+        baseSetPageByNumber(match.pageNum, match.position);
       }
-      setPageSource('hash');
+    } else {
+      if (searchUI) searchUI.clearSearch();
+      else controller.clearSearch();
+      passageNotice.hidden = false;
+      passageNotice.textContent = format(t.passageUnavailable, { page: pageNum });
     }
   }
   // Wait for initial render before going to hash page
@@ -866,6 +911,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   // When navigating to a page, update the hash as well
   const originalSetPageByNumber = setPageByNumber;
   setPageByNumber = function(pageNum) {
+    cancelRestore();
     if (!viewer || !pdf) return;
     if (
       typeof pageNum !== "number" ||

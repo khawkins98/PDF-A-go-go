@@ -891,7 +891,9 @@ The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to G
    `yarn playwright install --with-deps chromium firefox`, `yarn test` and
    `yarn size`. Record test counts and both gzip measurements for that SHA.
    Check the README embed and open an existing single-viewer page link in a
-   fresh tab. Record actual browser and screen-reader coverage, including
+   fresh tab. On a two-viewer host, copy a link to the second occurrence of
+   a phrase and open it in a fresh tab. Confirm the selected passage and sibling
+   viewer state, then exercise the changed-PDF fallback. Record actual browser and screen-reader coverage, including
    pending manual checks, in the [release tracker](https://github.com/khawkins98/PDF-A-go-go/issues/37).
 3. If rollback is needed, branch from current `origin/main` and revert the
    cutover commit. Use `git revert -m 1 <merge-sha>` for a merge commit whose
@@ -901,7 +903,9 @@ The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to G
    tree. If later changes landed, review the differences to preserve them.
 4. Verify the rollback build, browser tests and size budgets. After approval
    and merge, confirm the Pages deployment references the revert revision and
-   reopen a legacy link on the deployed site. Self-hosted embedders can restore
+   reopen a legacy link on the deployed site. If readers received v2 passage or
+   multi-viewer links, provide the single-viewer host URL with a legacy
+   `#pdf-page-N` fragment for the duration of a v1 rollback. Self-hosted embedders can restore
    the previous JS, CSS and worker together from their saved release artifacts.
 
 ### File structure
