@@ -7,10 +7,10 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 Releases are tagged in git (`v1.5`, `v1.6`, …); the `package.json` version is
 realigned with the tag as of 1.6.0.
 
-## Unreleased
+## [2.0.1] - 2026-12-01
 
 - Restore missing page navigation, outline, download and share icons in the
-  viewer toolbar on mobile and desktop.
+  viewer toolbar on mobile and desktop. [#51](https://github.com/khawkins98/PDF-A-go-go/pull/51)
 
 ## [2.0.0] - 2026-12-01
 
