@@ -732,15 +732,15 @@ Playwright 1.62.1 and Node 24.18.0 against v2 commit `b583cbe` plus instrumentat
 
 A second five-run series used the same fixture, machine, browser, viewport,
 fresh contexts and sequential execution. It combined the same instrumentation
-with v2 `edd8117` and the page-sharing changes at `d4b388e`. Those changes
+with v2 `ffbf8fb` and the page-sharing changes at `db36a72`. Those changes
 restore deep links with immediate scrolling to the target.
 
 | Requested page | Navigation to first visible PDF tile, five runs (ms) | Median (ms) | Median placeholder setup and queue duration (ms) |
 | --- | --- | ---: | ---: |
-| 1 | 318, 397, 307, 399, 490 | 397 | 81 |
-| 600 | 490, 589, 528, 670, 948 | 589 | 78 |
+| 1 | 375, 292, 342, 281, 324 | 324 | 74 |
+| 600 | 583, 479, 530, 431, 450 | 479 | 74 |
 
-The page-600 median fell from 9.49 s to 0.59 s (94%). Page 1 took 0.40 s
+The page-600 median fell from 9.49 s to 0.48 s (95%). Page 1 took 0.32 s
 in the second series, compared with 0.30 s in the first. The multi-second
 deep-link delay disappeared with the combined navigation changes. This
 comparison does not isolate individual code changes. Keep eager placeholders
