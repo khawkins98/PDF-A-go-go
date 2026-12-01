@@ -327,6 +327,8 @@ export class TileRenderer {
 
     // Draw each tile
     let tilesDrawn = 0;
+    const probe = this.requestedPaint;
+    const drawnRects = probe?.page === pageIndex + 1 && probe.time === null ? [] : null;
 
     for (let tileY = 0; tileY < tileInfo.tilesY; tileY++) {
       for (let tileX = 0; tileX < tileInfo.tilesX; tileX++) {
@@ -370,6 +372,10 @@ export class TileRenderer {
           // Reset alpha
           ctx.globalAlpha = 1;
 
+          if (drawnRects && alpha > 0) {
+            drawnRects.push([destX / canvas.width, destY / canvas.height,
+              destWidth / canvas.width, destHeight / canvas.height]);
+          }
           tilesDrawn++;
 
           // Debug: show tile boundaries
@@ -397,6 +403,7 @@ export class TileRenderer {
       }
     }
 
+    if (drawnRects) probe.composite(canvas, drawnRects);
     this.metrics.compositeOperations++;
 
     if (this.debug && tilesDrawn > 0) {
@@ -548,6 +555,7 @@ export class TileRenderer {
    * Should be called when the viewer is being destroyed.
    */
   destroy() {
+    this.requestedPaint?.destroy();
     // Cancel animation frame
     if (this._animationFrame) {
       cancelAnimationFrame(this._animationFrame);
