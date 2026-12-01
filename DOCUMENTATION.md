@@ -213,7 +213,9 @@ class ViewerInstance {
 
 ### SearchController
 
-Each instance has its own `SearchController` for isolated search.
+Each instance has its own `SearchController`. Counts and navigation indexes refer to individual, non-overlapping occurrences in document order, including repeated text on one page. Queries are literal and case-insensitive, and whitespace in a phrase can span line breaks. The toolbar brings the first region of the selected occurrence into view at the current zoom. Regions within a PDF text item use estimated character advances.
+
+`matchPages` still lists distinct matching pages. `getHighlights(pageIndex)` returns all matching regions on that page. Navigation returns and paints only the selected occurrence’s regions, plus a normalized page position for scrolling. Clearing or replacing a search discards pending results.
 
 ```javascript
 class SearchController {
@@ -233,9 +235,9 @@ class SearchController {
   search(query): Promise<void>              // Full-text search
   getMatchCount(): number
   getCurrentMatchNumber(): number           // 1-based for display
-  goToMatch(idx): { pageNum, highlights } | null
-  nextMatch(): { pageNum, highlights } | null
-  prevMatch(): { pageNum, highlights } | null
+  goToMatch(idx): { pageNum, highlights, position } | null
+  nextMatch(): { pageNum, highlights, position } | null
+  prevMatch(): { pageNum, highlights, position } | null
   clearSearch(): void
   getHighlights(pageIndex): Array
   setHighlights(pageIndex, highlights): void

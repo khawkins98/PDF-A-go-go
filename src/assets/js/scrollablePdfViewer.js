@@ -1209,7 +1209,8 @@ export class ScrollablePdfViewer extends EventEmitter {
     // Apply transform to pages container for immediate visual feedback
     const transform = `scale(${zoom})`;
     this.pagesContainer.style.transform = transform;
-    this.pagesContainer.style.transformOrigin = 'center top';
+    // Keep the left edge reachable by horizontal scrolling when magnified.
+    this.pagesContainer.style.transformOrigin = zoom > 1 ? 'left top' : 'center top';
 
     if (animate) {
       this.pagesContainer.style.transition = 'transform 0.2s ease-out';
@@ -1412,7 +1413,7 @@ export class ScrollablePdfViewer extends EventEmitter {
   }
 
   // Change the view to show a specific page
-  go_to_page(pageNum) {
+  go_to_page(pageNum, position) {
     const wrapper = this.pageCanvases[pageNum]?.parentElement;
     if (!wrapper) return;
 
@@ -1421,7 +1422,16 @@ export class ScrollablePdfViewer extends EventEmitter {
     const wrapperRect = wrapper.getBoundingClientRect();
     const currentScrollTop = this.scrollContainer.scrollTop;
     const targetTop = currentScrollTop + (wrapperRect.top - containerRect.top);
-    this.scrollContainer.scrollTo({ top: targetTop, behavior: 'smooth' });
+    if (position) {
+      const canvas = this.pageCanvases[pageNum].getBoundingClientRect();
+      this.scrollContainer.scrollBy({
+        left: canvas.left - containerRect.left + position.x * canvas.width - this.scrollContainer.clientWidth / 2,
+        top: canvas.top - containerRect.top + position.y * canvas.height - this.scrollContainer.clientHeight / 2,
+        behavior: 'instant'
+      });
+    } else {
+      this.scrollContainer.scrollTo({ top: targetTop, behavior: 'smooth' });
+    }
 
     // Update current page state immediately
     this.currentPage = pageNum;
@@ -1433,8 +1443,8 @@ export class ScrollablePdfViewer extends EventEmitter {
   }
 
   // Navigate to a specific page (1-based page number)
-  goToPage(pageNum) {
-    this.go_to_page(pageNum - 1);
+  goToPage(pageNum, position) {
+    this.go_to_page(pageNum - 1, position);
   }
 
   /**
