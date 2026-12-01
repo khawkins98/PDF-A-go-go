@@ -15,6 +15,9 @@ realigned with the tag as of 1.6.0.
 - Search counts individual occurrences, including repeated hits on a page. Next
   and Previous highlight the selected occurrence and scroll it into view.
   [#42](https://github.com/khawkins98/PDF-A-go-go/pull/42)
+- Debug metrics expose `requestedPagePaintMs`, an estimate of the time from
+  navigation to the first visible PDF tile on the requested page.
+  [#44](https://github.com/khawkins98/PDF-A-go-go/pull/44)
 - Screen readers can navigate numbered headings and paragraphs on rendered PDF
   pages with fully mapped structure tags. Untagged pages retain selectable text
   in extraction order. [#45](https://github.com/khawkins98/PDF-A-go-go/pull/45)
