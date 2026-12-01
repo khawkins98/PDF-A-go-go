@@ -4,7 +4,7 @@ test('a shared link restores the second viewer on a query-dependent host', async
   const host = '/report?edition=2026&lang=en';
   await context.route('**/report?edition=2026&lang=en', route => route.fulfill({
     contentType: 'text/html; charset=utf-8',
-    body: `<!doctype html><link rel="stylesheet" href="/pdf-a-go-go.css">
+    body: `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/pdf-a-go-go.css">
       <script defer src="/pdf-a-go-go.js"></script>
       <div class="pdfagogo-container" id="overview" data-default-page="2" data-pdf-url="/example.pdf"></div>
       <div class="pdfagogo-container" id="annex:β" data-pdf-url="/example.pdf"></div>`,

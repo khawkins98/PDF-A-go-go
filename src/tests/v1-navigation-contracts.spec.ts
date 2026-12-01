@@ -6,7 +6,7 @@ test('the public initializer returns the registered instance and accepts one-bas
   // A host can load the bundle first and add its embed later.
   await page.route('**/manual-embed.html', route => route.fulfill({
     contentType: 'text/html',
-    body: '<!doctype html><script defer src="/pdf-a-go-go.js"></script><main></main>',
+    body: '<!doctype html><link rel="stylesheet" href="/pdf-a-go-go.css"><script defer src="/pdf-a-go-go.js"></script><main></main>',
   }));
   await page.goto('/manual-embed.html');
   const initialized = await page.evaluate(async () => {
