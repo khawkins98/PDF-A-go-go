@@ -685,6 +685,14 @@
   -ms-user-select: text;
   z-index: 2;
 }
+/* Let the PDF set each run's appearance and position inside semantic blocks. */
+.pdfagogo-text-layer :is(h1, h2, h3, h4, h5, h6, p) {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  position: absolute;
+  pointer-events: none;
+}
 .pdfagogo-text-layer span {
   color: transparent;
   position: absolute;

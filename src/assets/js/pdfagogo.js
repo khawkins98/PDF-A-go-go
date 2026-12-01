@@ -247,7 +247,7 @@ function createBookObject(pdf) {
       pdf
         .getPage(pageNum)
         .then(function (page) {
-          // Only expose page dimensions and lazy text/viewport accessors.
+          // Only expose page dimensions and lazy text, structure and viewport accessors.
           // Tile rendering rasterizes on its own (via TileRenderer + the raw
           // PDF.js document), so we deliberately avoid producing a full-page
           // canvas here — it was previously rendered and then discarded.
@@ -256,7 +256,8 @@ function createBookObject(pdf) {
           cb(null, {
             width: viewport.width,
             height: viewport.height,
-            getTextContent: () => page.getTextContent(),
+            getTextContent: options => page.getTextContent(options),
+            getStructTree: () => page.getStructTree(),
             getViewport: (opts) => page.getViewport(opts)
           });
         })
