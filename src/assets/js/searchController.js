@@ -69,7 +69,14 @@ async function findOccurrences(pdf, pageIndex, pattern, context) {
       highlights.push(regionForRange(run.item, styles[run.item.fontName],
         Math.max(0, start - run.start), Math.min(end, run.end) - run.start, context));
     }
-    if (highlights.length) occurrences.push({ pageIndex, highlights, viewport });
+    if (highlights.length) {
+      occurrences.push({
+        pageIndex, highlights, viewport, start,
+        quote: match[0],
+        before: text.slice(Math.max(0, start - 32), start).toWellFormed(),
+        after: text.slice(end, end + 32).toWellFormed()
+      });
+    }
   }
   return occurrences;
 }
@@ -191,6 +198,40 @@ export class SearchController {
       }
       this.matchHighlights[pageIndex].push(...highlights);
     }
+  }
+
+  // Context disambiguates repeated text across editions. Only use the saved
+  // offset as a tie-breaker within the same PDF revision.
+  selectedPassage() {
+    const hit = this.occurrences[this.currentMatchIdx];
+    if (!hit || this.prevMatchPage !== hit.pageIndex) return null;
+    const { quote, before, after, start, pageIndex } = hit;
+    return { quote, before, after, start, page: pageIndex + 1,
+      document: this.pdf.fingerprints?.join('/') || '' };
+  }
+
+  async restorePassage(selector) {
+    const search = this.search(selector.quote);
+    const token = this._searchToken;
+    try {
+      await search;
+    } catch {
+      // Text extraction can fail while the saved page remains readable.
+      return token === this._searchToken ? -1 : null;
+    }
+    if (token !== this._searchToken) return null;
+    return this.locatePassage(selector);
+  }
+
+  locatePassage(selector) {
+    const candidates = [];
+    for (const [index, hit] of this.occurrences.entries()) {
+      if (hit.quote !== selector.quote || hit.before !== selector.before || hit.after !== selector.after) continue;
+      if (selector.document && selector.document === this.pdf.fingerprints?.join('/') &&
+          hit.pageIndex + 1 === selector.page && hit.start === selector.start) return index;
+      candidates.push(index);
+    }
+    return candidates.length === 1 ? candidates[0] : -1;
   }
 
   /**

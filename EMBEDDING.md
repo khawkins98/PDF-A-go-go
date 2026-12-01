@@ -76,6 +76,23 @@ If the browser blocks clipboard access, Share selects the link in a text
 field for manual copying. The `copyLinkManually` string localizes its label
 and screen-reader announcement.
 
+### Share a passage
+
+Search the PDF, use Next or Previous to select the occurrence, then choose
+**Copy passage link** in the search controls. The toolbar’s **Share link**
+button still copies the current page. Both actions preserve the host query
+string and use the same clipboard fallback.
+
+A passage link includes the selected quote, short excerpts of surrounding text on
+either side, a PDF fingerprint and its original page and offset in the URL
+fragment. Anyone receiving the link can read the quote and context. Opening
+it highlights the passage in the intended viewer. If a revised PDF has one
+exact match for the quote and its context, the viewer follows it to its new
+page. If the context changed or matches several passages, the viewer opens
+the saved page and displays a localized explanation. If that page was removed,
+it opens the last available page. Customize the labels with `sharePassage`
+and `passageUnavailable` (which accepts `{page}`).
+
 ## Hosting and content security policy
 
 For self-hosting, run `yarn build` and deploy `dist/pdf-a-go-go.js`,

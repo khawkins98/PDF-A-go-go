@@ -20,9 +20,10 @@ import { defaultStrings, format } from './strings.js';
  * @param {Object} book - The PDF book object with page access methods
  * @param {Object} pdf - The loaded PDF.js document instance
  * @param {Function} setPageByNumber - Function to navigate to a 1-based page number
- * @returns {void}
+ * @param {Function} [copyPassage] - Copy the selected passage link when sharing is enabled
+ * @returns {Object|undefined} Controls for reflecting a restored passage in the toolbar
  */
-export function setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber) {
+export function setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage) {
   // If search feature is disabled, don't render controls.
   if (!featureOptions || featureOptions.showSearch === false) {
     return;
@@ -64,6 +65,17 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
 
   const searchBox = searchControls.querySelector('.pdfagogo-search-input');
   const searchResult = searchControls.querySelector('.pdfagogo-search-result');
+  let passageButton;
+  if (copyPassage) {
+    passageButton = document.createElement('button');
+    passageButton.type = 'button';
+    passageButton.textContent = t.sharePassage;
+    passageButton.onclick = () => {
+      const passage = searchController.selectedPassage();
+      if (passage) copyPassage(passage);
+    };
+    searchControls.appendChild(passageButton);
+  }
   const prevMatchBtn = searchControls.querySelector('.pdfagogo-prev-match-btn');
   const nextMatchBtn = searchControls.querySelector('.pdfagogo-next-match-btn');
 
@@ -94,6 +106,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
 
   // Show or hide the prev/next navigation buttons.
   function showNavButtons(show) {
+    if (passageButton) passageButton.hidden = !show;
     if (prevMatchBtn) {
       prevMatchBtn.disabled = !show;
       prevMatchBtn.style.display = show ? '' : 'none';
@@ -131,6 +144,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
 
   // Run a fresh search for the current input value.
   let revision = 0;
+  let searchTimeout = null;
   async function doSearch() {
     const query = searchBox ? searchBox.value.trim() : '';
     if (!query) return;
@@ -149,6 +163,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
 
   // Clear search state, highlights, and UI.
   function clearSearch() {
+    clearTimeout(searchTimeout);
     revision++;
     if (searchBox) searchBox.value = '';
     searchController.clearSearch();
@@ -171,15 +186,13 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
   if (searchBox) {
     // Pending debounced live-search timer, shared so Enter can cancel it and
     // avoid a redundant second search overlapping the manual one.
-    let searchTimeout = null;
-
     searchBox.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
         // A manual search supersedes any pending debounced one.
         clearTimeout(searchTimeout);
         const query = searchBox.value.trim().toLowerCase();
-        if (query && query === searchController.getLastQuery() && searchController.hasMatches()) {
+        if (query && query === searchController.getLastQuery()?.toLowerCase() && searchController.hasMatches()) {
           // Same query - navigate matches
           if (e.shiftKey) {
             showMatch(searchController.currentMatchIdx - 1);
@@ -211,4 +224,11 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
       }
     });
   }
+  return {
+    showPassage(query, index) {
+      searchBox.value = query;
+      showMatch(index);
+    },
+    clearSearch
+  };
 }
