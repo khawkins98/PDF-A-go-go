@@ -11,12 +11,17 @@
 
 // PDF.js supplies positions per text item. Measure partial runs in their font,
 // scaling the advances to the width actually recorded in the document.
-function regionForRange(item, style, start, end, context) {
-  context.font = `100px "${item.fontName}", ${style?.fontFamily || 'sans-serif'}`;
-  const advance = context.measureText(item.str).width;
-  const fraction = offset => advance
-    ? context.measureText(item.str.slice(0, offset)).width / advance
-    : offset / item.str.length;
+function regionForRange(run, style, start, end, context) {
+  const { item } = run;
+  const fraction = offset => {
+    if (offset === 0) return 0;
+    if (offset === item.str.length) return 1;
+    context.font = `100px "${item.fontName}", ${style?.fontFamily || 'sans-serif'}`;
+    run.advance ??= context.measureText(item.str).width;
+    return run.advance
+      ? context.measureText(item.str.slice(0, offset)).width / run.advance
+      : offset / item.str.length;
+  };
   const rtl = item.dir === 'rtl';
   const from = (rtl ? 1 - fraction(end) : fraction(start)) * item.width;
   const to = (rtl ? 1 - fraction(start) : fraction(end)) * item.width;
@@ -43,7 +48,9 @@ function regionForRange(item, style, start, end, context) {
   };
 }
 
-async function findOccurrences(pdf, pageIndex, pattern, context) {
+async function findOccurrences(pdf, pageIndex, pattern, context, cache) {
+  const cached = cache.pages.get(pageIndex);
+  if (cached !== undefined && cached.search(pattern) === -1) return [];
   const page = await pdf.getPage(pageIndex + 1);
   const { items, styles } = await page.getTextContent();
   let text = '';
@@ -56,6 +63,12 @@ async function findOccurrences(pdf, pageIndex, pattern, context) {
     }
     if (item.hasEOL) text += ' ';
   }
+  // Keep only searchable strings. Matching pages still use fresh PDF geometry.
+  if (!cache.pages.has(pageIndex) && cache.pages.size < 4096 &&
+      cache.characters + text.length <= 4 * 1024 * 1024) {
+    cache.pages.set(pageIndex, text);
+    cache.characters += text.length;
+  }
   const occurrences = [];
   const viewport = page.getViewport({ scale: 1 });
   let first = 0;
@@ -66,7 +79,7 @@ async function findOccurrences(pdf, pageIndex, pattern, context) {
     const highlights = [];
     for (let i = first; i < runs.length && runs[i].start < end; i++) {
       const run = runs[i];
-      highlights.push(regionForRange(run.item, styles[run.item.fontName],
+      highlights.push(regionForRange(run, styles[run.item.fontName],
         Math.max(0, start - run.start), Math.min(end, run.end) - run.start, context));
     }
     if (highlights.length) {
@@ -133,6 +146,7 @@ export class SearchController {
      * firing while an Enter-triggered search is still in flight) corrupting the
      * shared result arrays. */
     this._searchToken = 0;
+    this._textCache = { pages: new Map(), characters: 0 };
   }
 
   /**
@@ -140,7 +154,10 @@ export class SearchController {
    * @param {Object} pdf - PDF.js document
    */
   setPdf(pdf) {
-    if (this.pdf !== pdf) this.clearSearch();
+    if (this.pdf !== pdf) {
+      this.clearSearch();
+      this._textCache = { pages: new Map(), characters: 0 };
+    }
     this.pdf = pdf;
   }
 
@@ -182,9 +199,16 @@ export class SearchController {
     for (let start = 0; start < pdf.numPages; start += batchSize) {
       const batch = [];
       for (let index = start; index < Math.min(start + batchSize, pdf.numPages); index++) {
-        batch.push(findOccurrences(pdf, index, pattern, context));
+        batch.push(findOccurrences(pdf, index, pattern, context, this._textCache));
       }
-      const pages = await Promise.all(batch);
+      let pages;
+      try {
+        pages = await Promise.all(batch);
+      } catch (error) {
+        // Destroying the previous PDF may reject its pending extraction.
+        if (token !== this._searchToken) return;
+        throw error;
+      }
       if (token !== this._searchToken) return;
       for (const page of pages) {
         for (const occurrence of page) occurrences.push(occurrence);

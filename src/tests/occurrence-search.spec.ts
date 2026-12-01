@@ -89,3 +89,53 @@ test('Escape during PDF text extraction leaves the search cleared', async ({ pag
   await expect(reader.locator('.pdfagogo-next-match-btn')).toBeHidden();
   expect(await reader.evaluate((el: any) => el._pdfagogoInstance.searchController.getMatchCount())).toBe(0);
 });
+
+test('warm searches skip known misses and forget them when the PDF changes', async ({ page }) => {
+  const observations = await page.locator('#pdfagogo-container').evaluate(async (el: any) => {
+    const controller = el._pdfagogoInstance.searchController;
+    let extractions = 0;
+    const documentWith = (str: string) => ({
+      numPages: 1,
+      getPage: async () => ({
+        getTextContent: async () => {
+          extractions++;
+          return {
+            items: [{ str, dir: 'rtl', transform: [1, 0, 0, 1, 0, 0], width: 100 }],
+            styles: {}
+          };
+        },
+        getViewport: () => ({})
+      })
+    });
+    controller.setPdf(documentWith('אבגד'));
+    await controller.search('אב');
+    const rtlBox = controller.occurrences[0].highlights[0];
+    await controller.search('new');
+    const afterMiss = extractions;
+    controller.setPdf(documentWith('new'));
+    await controller.search('new');
+    return { afterMiss, extractions, hits: controller.getMatchCount(), rtlBox };
+  });
+  expect(observations.afterMiss).toBe(1);
+  expect(observations.extractions).toBe(2);
+  expect(observations.hits).toBe(1);
+  expect(observations.rtlBox.x).toBeGreaterThan(0);
+  expect(observations.rtlBox.x + observations.rtlBox.width).toBeCloseTo(100);
+});
+
+test('destroy releases retained search state and cancels pending extraction', async ({ page }) => {
+  const state = await page.locator('#pdfagogo-container').evaluate(async (el: any) => {
+    const instance = el._pdfagogoInstance;
+    const controller = instance.searchController;
+    await controller.search('beacon');
+    let reject!: (error: Error) => void;
+    controller.pdf.getPage = () => new Promise((_, fail) => { reject = fail; });
+    const search = controller.search('beacon');
+    instance.destroy();
+    reject(new Error('document destroyed'));
+    await search;
+    return [controller.pdf, controller.viewer, controller.tileManager,
+      controller.getMatchCount(), controller._textCache.pages.size];
+  });
+  expect(state).toEqual([null, null, null, 0, 0]);
+});

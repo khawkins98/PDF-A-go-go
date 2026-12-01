@@ -35,6 +35,11 @@ worker together. [Upgrade an existing v1 embed](EMBEDDING.md#upgrading-an-existi
 
 ### Performance and builds
 
+- On the 827-page fixture, repeat searches for “liquefaction” fell from 1.76 s
+  to 29 ms and returned the same 71 occurrences. Cached page text added about
+  4 MiB to the retained renderer JavaScript heap on this fixture.
+  [#50](https://github.com/khawkins98/PDF-A-go-go/pull/50)
+
 - Deep links jump directly to the requested page. On the 827-page demo, the
   median time to the first visible tile on page 600 fell from 9.38 s in v1.9.0
   to 0.62 s in the v2 candidate across five fresh Chrome sessions per version.
