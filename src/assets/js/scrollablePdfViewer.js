@@ -21,6 +21,7 @@
  * @see {@link https://github.com/khawkins98/PDF-A-go-go|GitHub Repository}
  */
 
+import { orderTaggedText } from "./taggedText.js";
 import EventEmitter from "events";
 import { TileRenderer } from "./tileRenderer.js";
 import { getTierForZoom } from "./tileManager.js";
@@ -686,11 +687,16 @@ export class ScrollablePdfViewer extends EventEmitter {
     // Update LRU order
     this._updateTextLayerLRU(ndx);
 
-    // Clear existing text content
-    textLayer.innerHTML = '';
+    // Eviction or a newer render removes this marker while PDF.js is awaiting data.
+    const pending = document.createComment('rendering');
+    textLayer.replaceChildren(pending);
 
     try {
-      const textContent = await pg.getTextContent();
+      const [tree, textContent] = await Promise.all([
+        pg.getStructTree?.().catch(() => null),
+        pg.getTextContent({ includeMarkedContent: true }),
+      ]);
+      if (pending.parentNode !== textLayer) return;
       if (!textContent || !textContent.items || textContent.items.length === 0) return;
 
       // Get viewport for coordinate transformation
@@ -699,7 +705,18 @@ export class ScrollablePdfViewer extends EventEmitter {
       const scaleY = displayHeight / viewport.height;
 
       // Create spans for each text item
+      const fragment = document.createDocumentFragment();
+      const groups = new Map();
+      const markedContent = [];
       for (const item of textContent.items) {
+        if (item.type === 'beginMarkedContent' || item.type === 'beginMarkedContentProps') {
+          markedContent.push(item.id ?? markedContent[markedContent.length - 1]);
+          continue;
+        }
+        if (item.type === 'endMarkedContent') {
+          markedContent.pop();
+          continue;
+        }
         if (!item.str || item.str.trim() === '') continue;
 
         const span = document.createElement('span');
@@ -725,12 +742,21 @@ export class ScrollablePdfViewer extends EventEmitter {
           span.style.width = `${item.width * scaleX}px`;
         }
 
-        textLayer.appendChild(span);
+        fragment.appendChild(span);
+        const id = markedContent[markedContent.length - 1];
+        if (tree && id != null) {
+          if (!groups.has(id)) groups.set(id, []);
+          groups.get(id).push(span);
+        }
       }
+      const ordered = orderTaggedText(tree, groups, fragment.childElementCount);
+      textLayer.replaceChildren(ordered || fragment);
     } catch (err) {
       if (this.debug) {
         console.warn(`[PDF-A-go-go] Failed to render text layer for page ${ndx + 1}:`, err);
       }
+    } finally {
+      pending.remove();
     }
   }
 
