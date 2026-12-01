@@ -8,7 +8,7 @@ const sourceOrder = [
 for (const tagged of [true, false]) {
   const fixture = tagged ? 'tagged' : 'untagged';
   test(`${fixture} river survey exposes each passage once in its reading order`, async ({ page }) => {
-    await page.goto('/tests/tagged-headings.html' + (tagged ? '' : '?untagged'));
+    await page.goto(`/tests/${fixture}-headings.html`);
     const layer = page.locator('.pdfagogo-text-layer');
     await expect(layer.locator('span')).toHaveCount(7);
     await expect(layer.getByRole('heading')).toHaveCount(tagged ? 3 : 0);

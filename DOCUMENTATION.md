@@ -738,7 +738,7 @@ To check the two-column sample with a screen reader, open
 using heading navigation. Reading forward should give “Rain fills the channel.”
 then “Alder roots hold the soil.” before the heading “Lower reach”. The right
 column should continue with “Tides shape the banks.” and “Reeds shelter small
-fish.” Add `?untagged` to open the visually identical sample without tags.
+fish.” Open `/tests/untagged-headings.html` for the visually identical sample without tags.
 Its PDF text should remain readable in drawing order, without PDF headings.
 
 When `data-show-accessibility-controls-visibly="true"` (default), a collapsible `<details>` element below the viewer lists keyboard shortcuts. You can hide it without affecting keyboard or screen reader support.
