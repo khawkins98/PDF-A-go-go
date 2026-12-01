@@ -276,6 +276,13 @@ function createBookObject(pdf) {
  * @returns {Promise<ViewerInstance>}
  */
 async function initializeContainer(container, options = {}) {
+  container.classList.add('pdfagogo-container');
+  if (!container.id) {
+    const hosts = Array.from(document.querySelectorAll('.pdfagogo-container'));
+    let index = Math.max(0, hosts.indexOf(container));
+    while (document.getElementById(`pdfagogo-container-${index}`)) index++;
+    container.id = `pdfagogo-container-${index}`;
+  }
   // Parse options from data attributes and merge with provided options
   const dataOptions = getOptionsFromDataAttrs(container);
   const featureOptions = Object.assign({}, defaultOptions, dataOptions, options);
@@ -403,11 +410,7 @@ async function initializeContainer(container, options = {}) {
   }
 
   // Initialize each container
-  containers.forEach((container, index) => {
-    // Ensure container has an ID for registry
-    if (!container.id) {
-      container.id = `pdfagogo-container-${index}`;
-    }
+  containers.forEach(container => {
 
     // Initialize asynchronously to not block the page
     initializeContainer(container).catch((err) => {
