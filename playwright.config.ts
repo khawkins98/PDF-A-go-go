@@ -17,6 +17,11 @@ const config: PlaywrightTestConfig = {
         browserName: 'chromium',
       },
     },
+    {
+      name: 'firefox-scrollbar',
+      testMatch: '**/scrollbar.spec.ts',
+      use: { browserName: 'firefox' },
+    },
   ],
 };
 

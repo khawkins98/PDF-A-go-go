@@ -308,31 +308,20 @@ export class ScrollablePdfViewer extends EventEmitter {
     this.pagesContainer.style.height = "100%";
     this.scrollContainer.appendChild(this.pagesContainer);
 
-    // Create left/right edge overlays that allow page-level scrolling
-    // when the user scrolls over the extreme left/right areas. This
-    // prevents the user from feeling "trapped" inside the PDF container.
-    this.leftEdgeOverlay = document.createElement('div');
-    this.rightEdgeOverlay = document.createElement('div');
-    this.leftEdgeOverlay.className = 'pdfagogo-edge-overlay left';
-    this.rightEdgeOverlay.className = 'pdfagogo-edge-overlay right';
-    this.leftEdgeOverlay.setAttribute('aria-hidden', 'true');
-    this.rightEdgeOverlay.setAttribute('aria-hidden', 'true');
-    this.app.appendChild(this.leftEdgeOverlay);
-    this.app.appendChild(this.rightEdgeOverlay);
-
-    // Route wheel events on the overlays to the window so the whole page scrolls
-    const wheelToWindow = (e) => {
-      // Allow zoom gestures to be handled elsewhere
-      if (e.ctrlKey || e.metaKey) return;
-      e.preventDefault();
-      // Use deltaY directly for natural scrolling
-      window.scrollBy({ top: e.deltaY, left: 0, behavior: 'auto' });
-    };
-    this.leftEdgeOverlay.addEventListener('wheel', wheelToWindow, { passive: false });
-    this.rightEdgeOverlay.addEventListener('wheel', wheelToWindow, { passive: false });
-
-    // Ensure the right overlay never overlaps the vertical scrollbar area
-    this._updateOverlayPositions();
+    // Route vertical edge-wheel gestures to the host page. Native pointer input
+    // stays on the scroll container, including platforms with overlay scrollbars.
+    this.scrollContainer.addEventListener('wheel', (event) => {
+      if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      const container = this.scrollContainer;
+      const bounds = container.getBoundingClientRect();
+      const x = event.clientX - bounds.left - container.clientLeft;
+      const y = event.clientY - bounds.top - container.clientTop;
+      if (x < 0 || x >= container.clientWidth || y < 0 || y >= container.clientHeight) return;
+      const edgeWidth = container.clientWidth * 0.05;
+      if (x >= edgeWidth && x < container.clientWidth - edgeWidth) return;
+      event.preventDefault();
+      window.scrollBy({ top: event.deltaY, behavior: 'auto' });
+    }, { passive: false });
 
     // Debug and performance monitoring setup
     /** @type {boolean} Whether debug mode is enabled */
@@ -565,8 +554,6 @@ export class ScrollablePdfViewer extends EventEmitter {
     }
 
     // Emit initialRenderComplete event
-    // After layout is established, recalculate overlay positions in case scrollbars appeared
-    this._updateOverlayPositions();
     this.emit('initialRenderComplete');
 
     if (this.debug) {
@@ -950,8 +937,6 @@ export class ScrollablePdfViewer extends EventEmitter {
       // Set new timeout to wait for resize to finish
       this._resizeTimeout = setTimeout(() => {
         this._handleResize();
-        // Recalculate overlay positions after layout changes
-        this._updateOverlayPositions();
         this._resizeTimeout = null;
       }, 300);
     };
@@ -1427,22 +1412,6 @@ export class ScrollablePdfViewer extends EventEmitter {
   }
 
   /**
-   * Update overlay positions so the right overlay does not cover the scrollbar.
-   * Calculates the native scrollbar width and offsets the right overlay by that amount.
-   * Safe on platforms with overlay or zero-width scrollbars (offset = 0).
-   * @private
-   */
-  _updateOverlayPositions() {
-    try {
-      if (!this.rightEdgeOverlay || !this.scrollContainer) return;
-      const scrollbarWidth = Math.max(0, this.scrollContainer.offsetWidth - this.scrollContainer.clientWidth);
-      this.rightEdgeOverlay.style.right = `${scrollbarWidth}px`;
-    } catch (_) {
-      // no-op: best-effort adjustment
-    }
-  }
-
-  /**
    * Destroy the viewer and release all resources.
    * Should be called when the viewer is being removed from the DOM or the page is unloading.
    * This properly releases PDF.js resources including calling pdfDocument.destroy().
@@ -1513,12 +1482,6 @@ export class ScrollablePdfViewer extends EventEmitter {
     this.pdfDocument = null;
 
     // Clean up DOM elements
-    if (this.leftEdgeOverlay && this.leftEdgeOverlay.parentNode) {
-      this.leftEdgeOverlay.parentNode.removeChild(this.leftEdgeOverlay);
-    }
-    if (this.rightEdgeOverlay && this.rightEdgeOverlay.parentNode) {
-      this.rightEdgeOverlay.parentNode.removeChild(this.rightEdgeOverlay);
-    }
     if (this.pagesContainer && this.pagesContainer.parentNode) {
       this.pagesContainer.parentNode.removeChild(this.pagesContainer);
     }
@@ -1559,8 +1522,6 @@ export class ScrollablePdfViewer extends EventEmitter {
     this.app = null;
     this.scrollContainer = null;
     this.pagesContainer = null;
-    this.leftEdgeOverlay = null;
-    this.rightEdgeOverlay = null;
 
     if (this.debug) {
       console.log('[PDF-A-go-go] Viewer destroyed and all resources released');
