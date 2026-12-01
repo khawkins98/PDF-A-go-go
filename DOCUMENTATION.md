@@ -875,10 +875,38 @@ The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to G
 
 1. Checkout repository
 2. Install dependencies (`yarn install --frozen-lockfile`)
-3. Install Playwright browsers (Chromium)
+3. Install Playwright browsers (Chromium and Firefox)
 4. Build and test (`yarn test` -- builds, starts server, runs Playwright)
 5. Check bundle size (`yarn size`)
 6. On pushes to `main`, deploy `dist/` to `gh-pages` branch
+
+### Release checks and rollback
+
+1. Record the candidate SHA and the current `main` SHA on the cutover PR. At
+   release preparation, `main` was `2596d3f2aaabdb76626c72b77e58f71130d1175c`
+   (v1.9.0). The successful Pages build used `gh-pages` commit `98ff399b`,
+   whose deployment message identifies that source revision. Refresh these
+   references before approving a cutover.
+2. From a clean checkout run `yarn install --frozen-lockfile`,
+   `yarn playwright install --with-deps chromium firefox`, `yarn test` and
+   `yarn size`. Record test counts and both gzip measurements for that SHA.
+   Check the README embed and open an existing single-viewer page link in a
+   fresh tab. On a two-viewer host, copy a link to the second occurrence of
+   a phrase and open it in a fresh tab. Confirm the selected passage and sibling
+   viewer state, then exercise the changed-PDF fallback. Record actual browser and screen-reader coverage, including
+   pending manual checks, in the [release tracker](https://github.com/khawkins98/PDF-A-go-go/issues/37).
+3. If rollback is needed, branch from current `origin/main` and revert the
+   cutover commit. Use `git revert -m 1 <merge-sha>` for a merge commit whose
+   first parent is the previous `main`, or `git revert <squash-sha>` for a
+   squash commit. Open a PR to `main` for review. For an immediate rollback,
+   `git diff --exit-code <pre-cutover-main-sha> HEAD` should report an identical
+   tree. If later changes landed, review the differences to preserve them.
+4. Verify the rollback build, browser tests and size budgets. After approval
+   and merge, confirm the Pages deployment references the revert revision and
+   reopen a legacy link on the deployed site. If readers received v2 passage or
+   multi-viewer links, provide the single-viewer host URL with a legacy
+   `#pdf-page-N` fragment for the duration of a v1 rollback. Self-hosted embedders can restore
+   the previous JS, CSS and worker together from their saved release artifacts.
 
 ### File structure
 

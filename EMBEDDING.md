@@ -56,8 +56,8 @@ shows language switching.
 Each viewer gets its own state, so zoom and search in one don't affect the other:
 
 ```html
-<div class="pdfagogo-container" data-pdf-url="./chapter-1.pdf"></div>
-<div class="pdfagogo-container" data-pdf-url="./chapter-2.pdf"></div>
+<div id="chapter-one" class="pdfagogo-container" data-pdf-url="./chapter-1.pdf"></div>
+<div id="chapter-two" class="pdfagogo-container" data-pdf-url="./chapter-2.pdf"></div>
 ```
 
 ## Link directly to a page
@@ -92,6 +92,19 @@ page. If the context changed or matches several passages, the viewer opens
 the saved page and displays a localized explanation. If that page was removed,
 it opens the last available page. Customize the labels with `sharePassage`
 and `passageUnavailable` (which accepts `{page}`).
+
+## Upgrading an existing v1 embed
+
+Keep your stylesheet, deferred script and `.pdfagogo-container` markup. For
+self-hosted installations, replace the JS, CSS and worker together from the same
+build. Existing single-viewer links such as `report.html#pdf-page-3` continue
+to open page 3. Preserve the host URL, its fragment and the PDF's page numbering
+when migrating. To share with a recipient still running v1, use a single-viewer
+host and its page link. Passage links and viewer-specific links require v2.
+Public `goToPage(3)` also uses one-based page numbers.
+
+Search counters now refer to individual occurrences. Integrations that need
+the distinct matching pages can continue to read `matchPages` on the search controller.
 
 ## Hosting and content security policy
 

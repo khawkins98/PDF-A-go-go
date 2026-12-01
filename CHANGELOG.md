@@ -7,6 +7,31 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 Releases are tagged in git (`v1.5`, `v1.6`, …); the `package.json` version is
 realigned with the tag as of 1.6.0.
 
+## 2.0.0 (unreleased)
+
+- Page sharing preserves the host query string and targets the intended viewer
+  on multi-PDF pages. If clipboard access fails, readers can copy the link
+  manually. [#43](https://github.com/khawkins98/PDF-A-go-go/pull/43)
+- Readers can copy a link to the selected search occurrence. On a revised
+  PDF, the viewer uses the quote and its surrounding text to locate the passage
+  or opens the saved page with an explanation.
+  [#47](https://github.com/khawkins98/PDF-A-go-go/pull/47)
+- Search counts individual occurrences, including repeated hits on a page. Next
+  and Previous highlight the selected occurrence and scroll it into view.
+  [#42](https://github.com/khawkins98/PDF-A-go-go/pull/42)
+- Debug metrics expose `requestedPagePaintMs`, an estimate of the time from
+  navigation to the first visible PDF tile on the requested page.
+  [#44](https://github.com/khawkins98/PDF-A-go-go/pull/44)
+- Screen readers can navigate numbered headings and paragraphs on rendered PDF
+  pages with fully mapped structure tags. Untagged pages retain selectable text
+  in extraction order. [#45](https://github.com/khawkins98/PDF-A-go-go/pull/45)
+- Desktop Firefox users can operate the native PDF scrollbar. Scrolling the
+  wheel at either viewer edge still scrolls the host page.
+  [#41](https://github.com/khawkins98/PDF-A-go-go/pull/41)
+- Builds install the versions recorded in `yarn.lock`. Pull requests to the
+  integration branch run the production build, browser tests and bundle budgets.
+  [#40](https://github.com/khawkins98/PDF-A-go-go/pull/40)
+
 ## [1.9.0] - 2026-08-31
 
 ### Added
