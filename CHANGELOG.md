@@ -7,6 +7,18 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 Releases are tagged in git (`v1.5`, `v1.6`, …); the `package.json` version is
 realigned with the tag as of 1.6.0.
 
+## 2.0.0 (unreleased)
+
+- Screen readers can navigate numbered headings and paragraphs on rendered PDF
+  pages with fully mapped structure tags. Untagged pages retain selectable text
+  in extraction order. [#45](https://github.com/khawkins98/PDF-A-go-go/pull/45)
+- Desktop Firefox users can operate the native PDF scrollbar. Scrolling the
+  wheel at either viewer edge still scrolls the host page.
+  [#41](https://github.com/khawkins98/PDF-A-go-go/pull/41)
+- Builds install the versions recorded in `yarn.lock`. Pull requests to the
+  integration branch run the production build, browser tests and bundle budgets.
+  [#40](https://github.com/khawkins98/PDF-A-go-go/pull/40)
+
 ## [1.9.0] - 2026-08-31
 
 ### Added

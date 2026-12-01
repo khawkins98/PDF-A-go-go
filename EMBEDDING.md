@@ -68,6 +68,14 @@ Append `#pdf-page-N` to any URL hosting the viewer and it'll open to that page:
 https://yoursite.com/docs.html#pdf-page-42
 ```
 
+## Upgrading an existing v1 embed
+
+Keep your stylesheet, deferred script and `.pdfagogo-container` markup. For
+self-hosted installations, replace the JS, CSS and worker together from the same
+build. Existing single-viewer links such as `report.html#pdf-page-3` continue
+to open page 3. Preserve the host URL, its fragment and the PDF's page numbering
+when migrating. Public `goToPage(3)` also uses one-based page numbers.
+
 ## Hosting and content security policy
 
 For self-hosting, run `yarn build` and deploy `dist/pdf-a-go-go.js`,
