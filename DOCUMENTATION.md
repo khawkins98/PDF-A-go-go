@@ -728,15 +728,28 @@ Playwright 1.62.1 and Node 24.18.0 against v2 commit `b583cbe` plus instrumentat
 | 1 | 284, 319, 326, 278, 304 | 304 | 72 |
 | 600 | 10704, 9491, 9405, 10501, 9374 | 9491 | 72 |
 
-The setup and queue interval includes creating all 827 placeholders. Its duration
-accounts for under 1% of the deep-link median. Keep eager placeholders for now.
-Profile the interval between initial queuing and the requested tile reaching the
-display canvas before changing the initialization strategy.
+A second five-run series used the same fixture, machine, browser, viewport,
+fresh contexts and sequential execution. It combined the same instrumentation
+with v2 `edd8117` and the page-sharing changes at `d4b388e`. Those changes
+restore deep links with immediate scrolling to the target.
+
+| Requested page | Navigation to first visible PDF tile, five runs (ms) | Median (ms) | Median placeholder setup and queue duration (ms) |
+| --- | --- | ---: | ---: |
+| 1 | 318, 397, 307, 399, 490 | 397 | 81 |
+| 600 | 490, 589, 528, 670, 948 | 589 | 78 |
+
+The page-600 median fell from 9.49 s to 0.59 s (94%). Page 1 took 0.40 s
+in the second series, compared with 0.30 s in the first. The multi-second
+deep-link delay disappeared with the combined navigation changes. This
+comparison does not isolate individual code changes. Keep eager placeholders
+on this evidence. Retain the requested-page measurement to catch regressions.
 
 To repeat, run `yarn build`, start `yarn test:serve` and run
 `yarn playwright test requested-page-paint --repeat-each=5 --workers=1`.
 The two large-document tests print the timing samples. A third test verifies
-that an offscreen viewer stays pending until it enters the viewport.
+that an offscreen viewer stays pending until it enters the viewport. The scoped-link
+test checks that the target viewer measures the linked page while its offscreen
+sibling stays pending on its own default page.
 
 ## Accessibility
 
