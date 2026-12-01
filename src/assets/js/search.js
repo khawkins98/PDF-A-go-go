@@ -123,18 +123,22 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
     showNavButtons(true);
 
     try {
-      setPageByNumber(result.pageNum);
+      setPageByNumber(result.pageNum, result.position);
     } catch (e) {
       // Non-fatal: the match is selected and counted; only the scroll failed.
     }
   }
 
   // Run a fresh search for the current input value.
+  let revision = 0;
   async function doSearch() {
     const query = searchBox ? searchBox.value.trim() : '';
     if (!query) return;
+    const request = ++revision;
+    showNavButtons(false);
     setResultText('...');
     await searchController.search(query.toLowerCase());
+    if (request !== revision || searchController.getLastQuery() !== query.toLowerCase()) return;
     if (searchController.hasMatches()) {
       showMatch(0);
     } else {
@@ -145,6 +149,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
 
   // Clear search state, highlights, and UI.
   function clearSearch() {
+    revision++;
     if (searchBox) searchBox.value = '';
     searchController.clearSearch();
     setResultText('');
@@ -193,7 +198,8 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
 
     // Live search as user types (debounced)
     searchBox.addEventListener('input', function () {
-      // Clear stale results while typing (keep the live region in the DOM)
+      revision++;
+      searchController.clearSearch();
       setResultText('');
       showNavButtons(false);
 
