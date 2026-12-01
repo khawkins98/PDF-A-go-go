@@ -336,6 +336,7 @@ export function showError(message, targetContainer, strings = defaultStrings) {
  *
  */
 import { RequestedPagePaint } from './requestedPagePaint.js';
+import { pageLink, linkedPage } from './pageLinks.js';
 import { setupSearchControls } from './search.js';
 import { defaultStrings, format } from './strings.js';
 
@@ -580,18 +581,36 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   const shareBtn = toolbar.querySelector(".pdfagogo-share");
   if (shareBtn) {
     const originalHTML = shareBtn.innerHTML;
-    shareBtn.onclick = () => {
-      // currentPage is already 1-based; use it directly for the share fragment.
-      const page = currentPage;
-      const shareUrl = `${window.location.origin}${window.location.pathname}#pdf-page-${page}`;
-      navigator.clipboard.writeText(shareUrl);
+    const manualLink = document.createElement('input');
+    manualLink.readOnly = true;
+    manualLink.hidden = true;
+    manualLink.setAttribute('aria-label', t.copyLinkManually);
+    shareBtn.after(manualLink);
+    let resetTimer;
+    shareBtn.onclick = async () => {
+      const url = pageLink(container, currentPage).href;
+      clearTimeout(resetTimer);
+      shareBtn.disabled = true;
+      shareBtn.innerHTML = originalHTML;
+      shareBtn.classList.remove("copied");
+      statusRegion.textContent = "";
+      manualLink.hidden = true;
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        manualLink.value = url;
+        manualLink.hidden = false;
+        manualLink.focus();
+        manualLink.select();
+        statusRegion.textContent = t.copyLinkManually;
+        return;
+      } finally {
+        shareBtn.disabled = false;
+      }
       shareBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
       shareBtn.classList.add("copied");
-      // Announce to screen readers (button swap is not otherwise announced).
-      // Clear then set so repeated copies re-announce.
-      statusRegion.textContent = "";
-      setTimeout(() => { statusRegion.textContent = t.linkCopied; }, 50);
-      setTimeout(() => {
+      statusRegion.textContent = t.linkCopied;
+      resetTimer = setTimeout(() => {
         shareBtn.innerHTML = originalHTML;
         shareBtn.classList.remove("copied");
       }, 1500);
@@ -680,7 +699,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
       return;
     }
     if (typeof viewer.goToPage === "function") {
-      viewer.goToPage(pageNum, position);
+      viewer.goToPage(pageNum, position, 'instant');
       return;
     }
   }
@@ -804,14 +823,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
 
   // --- Hash-based page navigation ---
   function getPageFromHash() {
-    const match = window.location.hash.match(/pdf-page-(\d+)/);
-    if (match) {
-      const pageNum = parseInt(match[1], 10);
-      if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= pdf.numPages) {
-        return pageNum;
-      }
-    }
-    return null;
+    return linkedPage(container, pdf.numPages);
   }
   if (viewer.debug && viewer.tileRenderer) {
     const defaultPage = parseInt(featureOptions.defaultPage, 10);
@@ -820,14 +832,13 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     viewer.tileRenderer.requestedPaint = new RequestedPagePaint(requestedPage, viewer.scrollContainer);
   }
   function goToHashPage() {
-    // console.log('goToHashPage');
     const pageNum = getPageFromHash();
     if (pageNum) {
-      setTimeout(() => {
-        // console.log('goToHashPage', pageNum);
-        setPageByNumber(pageNum);
-        setPageSource('hash');
-      }, 200);
+      baseSetPageByNumber(pageNum);
+      if (document.querySelectorAll('.pdfagogo-container').length > 1) {
+        container.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }
+      setPageSource('hash');
     }
   }
   // Wait for initial render before going to hash page
@@ -842,7 +853,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     } else if (featureOptions.defaultPage) {
       const defPage = parseInt(featureOptions.defaultPage, 10);
       if (!isNaN(defPage) && defPage >= 1 && defPage <= pdf.numPages) {
-        setPageByNumber(defPage);
+        baseSetPageByNumber(defPage);
         setPageSource('defaultPage');
       }
     }
@@ -868,11 +879,11 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     // Update the URL hash without triggering browser's default anchor scroll
     // Wrapped in try-catch for iframe contexts where history manipulation may fail
     try {
-      const newUrl = `${window.location.pathname}${window.location.search}#pdf-page-${pageNum}`;
+      const newUrl = pageLink(container, pageNum);
       if (window.history && typeof window.history.replaceState === 'function') {
         window.history.replaceState(null, '', newUrl);
       } else {
-        window.location.hash = `pdf-page-${pageNum}`;
+        window.location.hash = newUrl.hash;
       }
     } catch (e) {
       // Ignore history errors in restricted contexts (e.g., iframes)
@@ -887,7 +898,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     if (!isNaN(defPage) && defPage >= 1 && defPage <= pdf.numPages) {
       setTimeout(() => {
         if (!getPageSource()) {
-          setPageByNumber(defPage);
+          baseSetPageByNumber(defPage);
           setPageSource('defaultPage-fallback');
         }
       }, 400);

@@ -21,6 +21,7 @@
  * @see {@link https://github.com/khawkins98/PDF-A-go-go|GitHub Repository}
  */
 
+import { pageAnchor } from './pageLinks.js';
 import { orderTaggedText } from "./taggedText.js";
 import EventEmitter from "events";
 import { TileRenderer } from "./tileRenderer.js";
@@ -500,7 +501,7 @@ export class ScrollablePdfViewer extends EventEmitter {
       for (let i = startIdx; i < endIdx; i++) {
         const wrapper = document.createElement('div');
         wrapper.className = 'pdfagogo-page-wrapper';
-        wrapper.id = `pdf-page-${i + 1}`;
+        wrapper.id = pageAnchor(this.app, i + 1);
 
         const canvas = document.createElement("canvas");
         canvas.className = "pdfagogo-page-canvas";
@@ -1415,7 +1416,7 @@ export class ScrollablePdfViewer extends EventEmitter {
   }
 
   // Change the view to show a specific page
-  go_to_page(pageNum, position) {
+  go_to_page(pageNum, position, behavior = 'smooth') {
     const wrapper = this.pageCanvases[pageNum]?.parentElement;
     if (!wrapper) return;
 
@@ -1432,7 +1433,7 @@ export class ScrollablePdfViewer extends EventEmitter {
         behavior: 'instant'
       });
     } else {
-      this.scrollContainer.scrollTo({ top: targetTop, behavior: 'smooth' });
+      this.scrollContainer.scrollTo({ top: targetTop, behavior });
     }
 
     // Update current page state immediately
@@ -1445,8 +1446,8 @@ export class ScrollablePdfViewer extends EventEmitter {
   }
 
   // Navigate to a specific page (1-based page number)
-  goToPage(pageNum, position) {
-    this.go_to_page(pageNum - 1, position);
+  goToPage(pageNum, position, behavior) {
+    this.go_to_page(pageNum - 1, position, behavior);
   }
 
   /**
