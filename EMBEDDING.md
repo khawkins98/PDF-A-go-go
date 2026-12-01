@@ -76,6 +76,9 @@ build. Existing single-viewer links such as `report.html#pdf-page-3` continue
 to open page 3. Preserve the host URL, its fragment and the PDF's page numbering
 when migrating. Public `goToPage(3)` also uses one-based page numbers.
 
+Search counters now refer to individual occurrences. Integrations that need
+the distinct matching pages can continue to read `matchPages` on the search controller.
+
 ## Hosting and content security policy
 
 For self-hosting, run `yarn build` and deploy `dist/pdf-a-go-go.js`,
