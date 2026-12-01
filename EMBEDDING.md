@@ -56,8 +56,8 @@ shows language switching.
 Each viewer gets its own state, so zoom and search in one don't affect the other:
 
 ```html
-<div class="pdfagogo-container" data-pdf-url="./chapter-1.pdf"></div>
-<div class="pdfagogo-container" data-pdf-url="./chapter-2.pdf"></div>
+<div id="chapter-one" class="pdfagogo-container" data-pdf-url="./chapter-1.pdf"></div>
+<div id="chapter-two" class="pdfagogo-container" data-pdf-url="./chapter-2.pdf"></div>
 ```
 
 ## Link directly to a page

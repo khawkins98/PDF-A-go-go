@@ -9,6 +9,9 @@ realigned with the tag as of 1.6.0.
 
 ## 2.0.0 (unreleased)
 
+- Page sharing preserves the host query string and targets the intended viewer
+  on multi-PDF pages. If clipboard access fails, readers can copy the link
+  manually. [#43](https://github.com/khawkins98/PDF-A-go-go/pull/43)
 - Search counts individual occurrences, including repeated hits on a page. Next
   and Previous highlight the selected occurrence and scroll it into view.
   [#42](https://github.com/khawkins98/PDF-A-go-go/pull/42)
