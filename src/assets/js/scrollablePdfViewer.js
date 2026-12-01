@@ -21,6 +21,7 @@
  * @see {@link https://github.com/khawkins98/PDF-A-go-go|GitHub Repository}
  */
 
+import { orderTaggedText } from "./taggedText.js";
 import EventEmitter from "events";
 import { TileRenderer } from "./tileRenderer.js";
 import { getTierForZoom } from "./tileManager.js";
@@ -673,11 +674,16 @@ export class ScrollablePdfViewer extends EventEmitter {
     // Update LRU order
     this._updateTextLayerLRU(ndx);
 
-    // Clear existing text content
-    textLayer.innerHTML = '';
+    // Eviction or a newer render removes this marker while PDF.js is awaiting data.
+    const pending = document.createComment('rendering');
+    textLayer.replaceChildren(pending);
 
     try {
-      const textContent = await pg.getTextContent();
+      const [tree, textContent] = await Promise.all([
+        pg.getStructTree?.().catch(() => null),
+        pg.getTextContent({ includeMarkedContent: true }),
+      ]);
+      if (pending.parentNode !== textLayer) return;
       if (!textContent || !textContent.items || textContent.items.length === 0) return;
 
       // Get viewport for coordinate transformation
@@ -686,7 +692,18 @@ export class ScrollablePdfViewer extends EventEmitter {
       const scaleY = displayHeight / viewport.height;
 
       // Create spans for each text item
+      const fragment = document.createDocumentFragment();
+      const groups = new Map();
+      const markedContent = [];
       for (const item of textContent.items) {
+        if (item.type === 'beginMarkedContent' || item.type === 'beginMarkedContentProps') {
+          markedContent.push(item.id ?? markedContent[markedContent.length - 1]);
+          continue;
+        }
+        if (item.type === 'endMarkedContent') {
+          markedContent.pop();
+          continue;
+        }
         if (!item.str || item.str.trim() === '') continue;
 
         const span = document.createElement('span');
@@ -712,12 +729,21 @@ export class ScrollablePdfViewer extends EventEmitter {
           span.style.width = `${item.width * scaleX}px`;
         }
 
-        textLayer.appendChild(span);
+        fragment.appendChild(span);
+        const id = markedContent[markedContent.length - 1];
+        if (tree && id != null) {
+          if (!groups.has(id)) groups.set(id, []);
+          groups.get(id).push(span);
+        }
       }
+      const ordered = orderTaggedText(tree, groups, fragment.childElementCount);
+      textLayer.replaceChildren(ordered || fragment);
     } catch (err) {
       if (this.debug) {
         console.warn(`[PDF-A-go-go] Failed to render text layer for page ${ndx + 1}:`, err);
       }
+    } finally {
+      pending.remove();
     }
   }
 
@@ -1183,7 +1209,8 @@ export class ScrollablePdfViewer extends EventEmitter {
     // Apply transform to pages container for immediate visual feedback
     const transform = `scale(${zoom})`;
     this.pagesContainer.style.transform = transform;
-    this.pagesContainer.style.transformOrigin = 'center top';
+    // Keep the left edge reachable by horizontal scrolling when magnified.
+    this.pagesContainer.style.transformOrigin = zoom > 1 ? 'left top' : 'center top';
 
     if (animate) {
       this.pagesContainer.style.transition = 'transform 0.2s ease-out';
@@ -1388,7 +1415,7 @@ export class ScrollablePdfViewer extends EventEmitter {
   }
 
   // Change the view to show a specific page
-  go_to_page(pageNum) {
+  go_to_page(pageNum, position) {
     const wrapper = this.pageCanvases[pageNum]?.parentElement;
     if (!wrapper) return;
 
@@ -1397,7 +1424,16 @@ export class ScrollablePdfViewer extends EventEmitter {
     const wrapperRect = wrapper.getBoundingClientRect();
     const currentScrollTop = this.scrollContainer.scrollTop;
     const targetTop = currentScrollTop + (wrapperRect.top - containerRect.top);
-    this.scrollContainer.scrollTo({ top: targetTop, behavior: 'smooth' });
+    if (position) {
+      const canvas = this.pageCanvases[pageNum].getBoundingClientRect();
+      this.scrollContainer.scrollBy({
+        left: canvas.left - containerRect.left + position.x * canvas.width - this.scrollContainer.clientWidth / 2,
+        top: canvas.top - containerRect.top + position.y * canvas.height - this.scrollContainer.clientHeight / 2,
+        behavior: 'instant'
+      });
+    } else {
+      this.scrollContainer.scrollTo({ top: targetTop, behavior: 'smooth' });
+    }
 
     // Update current page state immediately
     this.currentPage = pageNum;
@@ -1409,8 +1445,8 @@ export class ScrollablePdfViewer extends EventEmitter {
   }
 
   // Navigate to a specific page (1-based page number)
-  goToPage(pageNum) {
-    this.go_to_page(pageNum - 1);
+  goToPage(pageNum, position) {
+    this.go_to_page(pageNum - 1, position);
   }
 
   /**
