@@ -663,7 +663,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   const prevPageBtn = toolbar.querySelector(".pdfagogo-prev-page");
   const nextPageBtn = toolbar.querySelector(".pdfagogo-next-page");
 
-  function baseSetPageByNumber(pageNum) {
+  function baseSetPageByNumber(pageNum, position) {
     if (!viewer || !book) return;
     if (
       typeof pageNum !== "number" ||
@@ -679,7 +679,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
       return;
     }
     if (typeof viewer.goToPage === "function") {
-      viewer.goToPage(pageNum);
+      viewer.goToPage(pageNum, position);
       return;
     }
   }
