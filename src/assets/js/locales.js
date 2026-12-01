@@ -22,6 +22,8 @@ export const locales = {
     download: 'PDF herunterladen',
     enterFullscreen: 'Vollbildmodus aktivieren',
     exitFullscreen: 'Vollbildmodus beenden',
+    sharePassage: 'Link zur Textstelle kopieren',
+    passageUnavailable: 'Die genaue Textstelle wurde nicht gefunden. Seite {page} wird angezeigt.',
     shareLabel: 'Link teilen',
     shareTitle: 'Link zu dieser Seite kopieren',
     outline: 'Inhaltsverzeichnis',
