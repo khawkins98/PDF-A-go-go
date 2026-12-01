@@ -782,7 +782,7 @@ yarn playwright test src/tests/zoom.spec.ts  # Terminal 2
 ### Build commands
 
 ```bash
-yarn install          # Install dependencies
+yarn install --frozen-lockfile  # Install the locked dependencies
 yarn dev              # Dev server on port 9000 with live reload
 yarn build            # Production build to /dist
 ```
@@ -804,13 +804,14 @@ yarn build            # Production build to /dist
 
 ### GitHub Pages CI
 
-The `gh-pages.yml` workflow automatically deploys to GitHub Pages on push to `main`:
+The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to GitHub Pages on pushes to `main`:
 
 1. Checkout repository
 2. Install dependencies (`yarn install --frozen-lockfile`)
 3. Install Playwright browsers (Chromium)
 4. Build and test (`yarn test` -- builds, starts server, runs Playwright)
-5. Deploy `dist/` to `gh-pages` branch
+5. Check bundle size (`yarn size`)
+6. On pushes to `main`, deploy `dist/` to `gh-pages` branch
 
 ### File structure
 
