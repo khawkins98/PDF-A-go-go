@@ -1299,6 +1299,8 @@ export class ScrollablePdfViewer extends EventEmitter {
     const avgHighResTime = Object.values(this.metrics.highResUpgradeTimes).reduce((a, b) => a + b, 0) / this.metrics.totalHighResUpgrades;
 
     return {
+      requestedPage: this.tileRenderer?.requestedPaint?.page ?? null,
+      requestedPagePaintMs: this.tileRenderer?.requestedPaint?.time ?? null,
       initialRenderTime: this.metrics.initialRenderEnd - this.metrics.initialRenderStart,
       averageHighResRenderTime: avgHighResTime,
       totalPagesRendered: this.metrics.totalPagesRendered,

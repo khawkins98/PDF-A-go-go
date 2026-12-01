@@ -689,7 +689,9 @@ Enable `data-debug="true"` for a floating metrics overlay:
 const metrics = viewer.getPerformanceMetrics();
 // Returns:
 {
-  initialRenderTime: 1234,           // ms
+  requestedPage: 1,                  // One-based startup destination
+  requestedPagePaintMs: 305,         // From navigation time origin, null while pending
+  initialRenderTime: 72,             // Placeholder setup and queuing duration in ms
   averageHighResRenderTime: 120,     // ms
   totalPagesRendered: 10,
   totalHighResUpgrades: 8,
@@ -700,6 +702,41 @@ const metrics = viewer.getPerformanceMetrics();
 ```
 
 Performance thresholds for tests: Desktop < 5s initial render, Mobile < 10s (with CPU throttling).
+
+#### First visible PDF content on the requested page
+
+Read `document.querySelector('.pdfagogo-container').pdfViewer.getPerformanceMetrics()`
+after initialization with debugging enabled. The startup destination follows the viewer’s
+initial fragment, configured default page, then page 1. The measurement stays pending
+until a rendered PDF tile from that destination is drawn with positive opacity and
+overlaps both the viewer’s scroll area and the browser viewport in a foreground tab.
+The sample is taken on the next animation frame after observing that overlap,
+allowing a paint opportunity. It estimates the first visible PDF content. A tile
+may contain whitespace, and the browser does not report physical screen presentation
+or whether another element obscures the tile. The recorded value stays fixed as
+the reader navigates. Times use the host navigation’s performance time origin,
+including time spent before initializing a dynamically added viewer.
+
+The 827-page demo produced these baseline timings in milliseconds. Each sample
+used a fresh Playwright browser context, the production build on localhost,
+a 1280 × 720 viewport at DPR 1 and no CPU or network throttling. Measurements
+were taken on Apple M5, macOS 27.0, headless Chromium 151.0.7922.34,
+Playwright 1.62.1 and Node 24.18.0 against v2 commit `b583cbe` plus instrumentation.
+
+| Requested page | Navigation to first visible PDF tile, five runs (ms) | Median (ms) | Median placeholder setup and queue duration (ms) |
+| --- | --- | ---: | ---: |
+| 1 | 284, 319, 326, 278, 304 | 304 | 72 |
+| 600 | 10704, 9491, 9405, 10501, 9374 | 9491 | 72 |
+
+The setup and queue interval includes creating all 827 placeholders. Its duration
+accounts for under 1% of the deep-link median. Keep eager placeholders for now.
+Profile the interval between initial queuing and the requested tile reaching the
+display canvas before changing the initialization strategy.
+
+To repeat, run `yarn build`, start `yarn test:serve` and run
+`yarn playwright test requested-page-paint --repeat-each=5 --workers=1`.
+The two large-document tests print the timing samples. A third test verifies
+that an offscreen viewer stays pending until it enters the viewport.
 
 ## Accessibility
 

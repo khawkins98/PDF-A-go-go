@@ -335,6 +335,7 @@ export function showError(message, targetContainer, strings = defaultStrings) {
  * );
  *
  */
+import { RequestedPagePaint } from './requestedPagePaint.js';
 import { setupSearchControls } from './search.js';
 import { defaultStrings, format } from './strings.js';
 
@@ -811,6 +812,12 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
       }
     }
     return null;
+  }
+  if (viewer.debug && viewer.tileRenderer) {
+    const defaultPage = parseInt(featureOptions.defaultPage, 10);
+    const requestedPage = getPageFromHash() ||
+      (defaultPage >= 1 && defaultPage <= pdf.numPages ? defaultPage : 1);
+    viewer.tileRenderer.requestedPaint = new RequestedPagePaint(requestedPage, viewer.scrollContainer);
   }
   function goToHashPage() {
     // console.log('goToHashPage');
