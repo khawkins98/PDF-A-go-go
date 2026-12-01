@@ -213,7 +213,9 @@ class ViewerInstance {
 
 ### SearchController
 
-Each instance has its own `SearchController` for isolated search.
+Each instance has its own `SearchController`. Counts and navigation indexes refer to individual, non-overlapping occurrences in document order, including repeated text on one page. Queries are literal and case-insensitive, and whitespace in a phrase can span line breaks. The toolbar brings the first region of the selected occurrence into view at the current zoom. Regions within a PDF text item use estimated character advances.
+
+`matchPages` still lists distinct matching pages. `getHighlights(pageIndex)` returns all matching regions on that page. Navigation returns and paints only the selected occurrence’s regions, plus a normalized page position for scrolling. Clearing or replacing a search discards pending results.
 
 ```javascript
 class SearchController {
@@ -233,9 +235,9 @@ class SearchController {
   search(query): Promise<void>              // Full-text search
   getMatchCount(): number
   getCurrentMatchNumber(): number           // 1-based for display
-  goToMatch(idx): { pageNum, highlights } | null
-  nextMatch(): { pageNum, highlights } | null
-  prevMatch(): { pageNum, highlights } | null
+  goToMatch(idx): { pageNum, highlights, position } | null
+  nextMatch(): { pageNum, highlights, position } | null
+  prevMatch(): { pageNum, highlights, position } | null
   clearSearch(): void
   getHighlights(pageIndex): Array
   setHighlights(pageIndex, highlights): void
@@ -725,6 +727,21 @@ Performance thresholds for tests: Desktop < 5s initial render, Mobile < 10s (wit
 - Loading progress is announced as a percentage
 
 ### Visible accessibility controls
+
+On rendered PDF pages, the viewer exposes numbered PDF heading tags (H1–H6)
+and paragraphs in the order of the document's structure tree. It links each
+structure entry to the corresponding selectable text using PDF marked-content
+IDs. The same text spans support selection and screen-reader navigation.
+Untagged pages and pages with incompletely mapped text retain PDF extraction
+order. Heading navigation covers pages whose text layers are currently loaded.
+
+To check the two-column sample with a screen reader, open
+`/tests/tagged-headings.html` on the local viewer server. Jump to “Upper reach”
+using heading navigation. Reading forward should give “Rain fills the channel.”
+then “Alder roots hold the soil.” before the heading “Lower reach”. The right
+column should continue with “Tides shape the banks.” and “Reeds shelter small
+fish.” Open `/tests/untagged-headings.html` for the visually identical sample without tags.
+Its PDF text should remain readable in drawing order, without PDF headings.
 
 When `data-show-accessibility-controls-visibly="true"` (default), a collapsible `<details>` element below the viewer lists keyboard shortcuts. You can hide it without affecting keyboard or screen reader support.
 
