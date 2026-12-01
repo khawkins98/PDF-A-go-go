@@ -70,6 +70,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
     passageButton = document.createElement('button');
     passageButton.type = 'button';
     passageButton.textContent = t.sharePassage;
+    passageButton.setAttribute('aria-label', t.sharePassage);
     passageButton.onclick = () => {
       const passage = searchController.selectedPassage();
       if (passage) copyPassage(passage);
