@@ -6,7 +6,7 @@ test.describe('Multi-Instance Isolation', () => {
   test.setTimeout(60000);
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('http://localhost:9000/tests/multi-instance.html');
+    await page.goto('/tests/multi-instance.html');
     // Wait for both viewers to load (spread PDF is 11.4MB)
     await page.locator('#viewer-a .pdfagogo-page-canvas').first().waitFor({ timeout: 30000 });
     await page.locator('#viewer-b .pdfagogo-page-canvas').first().waitFor({ timeout: 30000 });
