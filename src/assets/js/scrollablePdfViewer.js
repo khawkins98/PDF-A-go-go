@@ -1459,6 +1459,10 @@ export class ScrollablePdfViewer extends EventEmitter {
     const wrapper = this.pageCanvases[pageNum]?.parentElement;
     if (!wrapper) return;
 
+    // Finish any zoom transition before measuring the destination. Otherwise
+    // the remaining scale change moves a distant page out of view after the jump.
+    this.pagesContainer.style.transition = 'none';
+
     // Scroll the internal container only, avoiding automatic window scroll on page load
     const containerRect = this.scrollContainer.getBoundingClientRect();
     const wrapperRect = wrapper.getBoundingClientRect();

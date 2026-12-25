@@ -73,7 +73,7 @@ for (const limit of [undefined, 1_000_000]) {
 test.describe('maximum zoom', () => {
   test.use({ viewport: { width: 750, height: 950 }, deviceScaleFactor: 1 });
 
-  test('a distant page paints its last row when first visited at 500%', async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
     await page.route('**/host', route => route.fulfill({
       contentType: 'text/html',
       body: `<!doctype html><link rel="stylesheet" href="/pdf-a-go-go.css">
@@ -85,6 +85,24 @@ test.describe('maximum zoom', () => {
     const host = page.locator('#report');
     await expect(host.locator('.pdfagogo-page-total')).toHaveText('827');
     await expect(host.locator('.pdfagogo-text-layer[data-page="1"]')).toHaveText(/\S/);
+  });
+
+  test('jumping immediately after zoom paints the requested page at 500%', async ({ page }) => {
+    const host = page.locator('#report');
+    await host.evaluate((el: any) => {
+      el.pdfViewer.setZoom(5);
+      el.pdfViewer.goToPage(101, undefined, 'instant');
+    });
+    const target = host.locator('canvas[data-page="101"]');
+    await expect.poll(() => target.evaluate((el: HTMLCanvasElement) => el.width / el.clientWidth)).toBeGreaterThan(3);
+    await expect(host.locator('.pdfagogo-text-layer[data-page="101"]')).toHaveText(/\S/);
+    await expect(target).toBeInViewport();
+    const scale = await target.evaluate((el: HTMLCanvasElement) => el.getBoundingClientRect().width / el.clientWidth);
+    expect(scale).toBeCloseTo(5, 2);
+  });
+
+  test('a distant page paints its last row when first visited at 500%', async ({ page }) => {
+    const host = page.locator('#report');
     const first = host.locator('canvas[data-page="1"]');
     await host.evaluate((el: any) => el.pdfViewer.setZoom(5, false));
     await expect.poll(() => first.evaluate((el: HTMLCanvasElement) => el.width / el.clientWidth)).toBeGreaterThan(3);
