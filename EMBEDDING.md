@@ -32,8 +32,9 @@ the PDF request and worker startup until the reader approaches it.
 Page and passage links targeting this viewer start it immediately. So does
 an explicit call to `pdfagogo.default.initializeContainer`. The registry can
 cancel a waiting viewer with `destroyInstance('appendix')`. Removing its
-container before loading also cancels it. Browsers without
-`IntersectionObserver` load eagerly, as do embeds without `data-loading="lazy"`.
+container before loading also cancels it. Omit `data-loading` to keep the
+default eager behavior. The viewer requires `IntersectionObserver` for page
+rendering in either mode.
 
 ## Dark theme for a dashboard
 
