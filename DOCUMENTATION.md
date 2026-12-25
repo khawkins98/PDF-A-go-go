@@ -39,7 +39,7 @@ PDF-A-go-go is a PDF viewer built on PDF.js. Include one JS file and one CSS fil
 ### Technology
 
 - **Core**: Vanilla JavaScript (ES6+), no framework
-- **PDF Engine**: `pdfjs-dist` v5.4.530 (Mozilla PDF.js)
+- **PDF Engine**: `pdfjs-dist` v6.5.438 (Mozilla PDF.js)
 - **Build**: Webpack 5
 - **Tests**: Playwright (E2E)
 - **Styling**: CSS with Grid/Flexbox and custom properties
@@ -848,9 +848,11 @@ yarn playwright test src/tests/zoom.spec.ts  # Terminal 2
 
 ### Build commands
 
+Complete [local setup](CONTRIBUTING.md#local-setup) first.
+
 ```bash
-yarn install --frozen-lockfile  # Install the locked dependencies
 yarn dev              # Dev server on port 9000 with live reload
+yarn dev --allowed-hosts preview.example.com  # Allow a specific development proxy
 yarn build            # Production build to /dist
 ```
 

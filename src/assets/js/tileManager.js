@@ -8,6 +8,8 @@
  * - Supports multiple resolution tiers for different zoom levels
  */
 
+import { releasePdfTask } from "./pdfLoader.js";
+
 /**
  * Resolution tiers for different zoom levels.
  * Each tier defines the render scale for optimal quality/memory trade-off.
@@ -705,16 +707,12 @@ export class TileManager {
 
       for (const hl of highlights) {
         // Convert highlight coordinates from PDF space to viewport space
-        const rect = viewport.convertToViewportRectangle([
-          hl.x,
-          hl.y,
-          hl.x + hl.width,
-          hl.y + hl.height
-        ]);
-        const left = Math.min(rect[0], rect[2]);
-        const top = Math.min(rect[1], rect[3]);
-        const width = Math.abs(rect[2] - rect[0]);
-        const height = Math.abs(rect[3] - rect[1]);
+        const [x1, y1] = viewport.convertToViewportPoint(hl.x, hl.y);
+        const [x2, y2] = viewport.convertToViewportPoint(hl.x + hl.width, hl.y + hl.height);
+        const left = Math.min(x1, x2);
+        const top = Math.min(y1, y2);
+        const width = Math.abs(x2 - x1);
+        const height = Math.abs(y2 - y1);
         fullCtx.fillRect(left, top, width, height);
       }
 
@@ -1013,19 +1011,7 @@ export class TileManager {
     }
     this.pageInfo.clear();
 
-    // Destroy the PDF document if provided
-    if (pdfDocument && typeof pdfDocument.destroy === 'function') {
-      try {
-        pdfDocument.destroy();
-        if (this.debug) {
-          console.log('[TileManager] PDF document destroyed');
-        }
-      } catch (err) {
-        if (this.debug) {
-          console.warn('[TileManager] pdfDocument.destroy() failed:', err);
-        }
-      }
-    }
+    releasePdfTask(pdfDocument?.loadingTask);
 
     // Clear highlights
     this._highlights = {};

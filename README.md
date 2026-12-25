@@ -62,13 +62,8 @@ To reduce PDF transfer sizes before embedding, see the companion
 
 ## Development
 
-```sh
-yarn install --frozen-lockfile
-yarn dev       # Dev server on port 9000
-yarn test      # Builds, starts a server and runs Playwright
-```
-
-See [Contributing](CONTRIBUTING.md) for setup, Git hooks and PR expectations.
+Follow the [local setup guide](CONTRIBUTING.md#local-setup) to install the
+build tools and browsers, preview the viewer and run the tests.
 [CLAUDE.md](CLAUDE.md) records source and build constraints. The complete
 [build and deployment reference](DOCUMENTATION.md#build--deployment) describes the artifacts.
 
