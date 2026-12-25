@@ -182,9 +182,10 @@ export class SearchController {
    * Uses parallel batch processing for better performance on large documents.
    *
    * @param {string} query - Search query (case-insensitive)
+   * @param {Function} [onProgress] - Publish ordered partial results to the toolbar.
    * @returns {Promise<void>}
    */
-  async search(query) {
+  async search(query, onProgress) {
     this.clearSearch();
     const token = this._searchToken;
     const pdf = this.pdf;
@@ -194,7 +195,9 @@ export class SearchController {
     const words = query.trim().split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const pattern = new RegExp(words.join('\\s+'), 'giu');
     const context = document.createElement('canvas').getContext('2d');
-    const occurrences = [];
+    // A passage link needs all candidates before deciding which one to select.
+    // Keep ordinary API searches atomic unless a progress listener opts in.
+    const occurrences = onProgress ? this.occurrences : [];
     const batchSize = 10;
     for (let start = 0; start < pdf.numPages; start += batchSize) {
       const batch = [];
@@ -207,11 +210,17 @@ export class SearchController {
       } catch (error) {
         // Destroying the previous PDF may reject its pending extraction.
         if (token !== this._searchToken) return;
+        if (onProgress) this.clearSearch();
         throw error;
       }
       if (token !== this._searchToken) return;
       for (const page of pages) {
         for (const occurrence of page) occurrences.push(occurrence);
+      }
+      const scanned = start + pages.length;
+      if (onProgress && scanned < pdf.numPages) {
+        onProgress(scanned, pdf.numPages);
+        if (token !== this._searchToken) return;
       }
     }
     this.occurrences = occurrences;
@@ -399,8 +408,9 @@ export class SearchController {
    * @private
    */
   _rerenderPage(pageIdx) {
-    // rerenderPage clears caches and re-renders the page with updated highlights.
-    if (this.viewer && typeof this.viewer.rerenderPage === 'function') {
+    if (this.viewer?.refreshHighlights) {
+      this.viewer.refreshHighlights(pageIdx);
+    } else if (this.viewer && typeof this.viewer.rerenderPage === 'function') {
       this.viewer.rerenderPage(pageIdx);
     }
   }

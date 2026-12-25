@@ -141,9 +141,18 @@ Loads PDFs via PDF.js with progress callbacks. Checks the response content-type 
 
 Sets up the search UI controls in the toolbar (input field, navigation buttons, result count) and wires them to the viewer instance's `SearchController`. This module contains no search logic of its own — it only reflects controller state into the DOM and forwards user intent (typing, Enter/Shift+Enter, button clicks, Escape) to the controller. The result count is an ARIA live region (`role="status"`) that stays in the DOM so updates are announced to screen readers.
 
+On long documents, the toolbar shows search progress and jumps to the first
+match as soon as its batch finishes. A count such as `2 / 12+` means that at
+least 12 matches are available. Enter and Shift+Enter move through those
+matches. When the scan finishes, navigation wraps and the selected match
+can be shared. Escape cancels the search. If a search fails, press Enter to retry.
+
 ### 8. `searchController.js` -- Instance-Scoped Search
 
-The single canonical search implementation. Manages search for one viewer instance. Case-insensitive full-text search across all pages, with parallel batch processing (10 pages per batch). Calculates per-page highlight bounding boxes, handles match navigation with wrap-around, and passes highlights to the instance's `TileManager` for rendering. Highlights are instance-scoped (no global state), so multiple viewers on one page never share search results or highlights.
+Each viewer searches its own document in batches of ten pages. The controller
+computes match positions and tracks the selected occurrence. The renderer
+paints its highlight over the cached tiles on the display canvas, so moving
+between matches on a cached page reuses the original PDF pixels.
 
 ### 9. `viewerInstance.js` -- Per-Viewer State
 

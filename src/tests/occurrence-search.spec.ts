@@ -21,8 +21,9 @@ test('Next and Previous select distinct regions, including two hits within one t
   const painted = () => canvas.evaluate((el: HTMLCanvasElement) => {
     const { width, height } = el;
     const pixels = el.getContext('2d')!.getImageData(0, 0, width, height).data;
-    let left = width, top = height, bottom = -1;
+    let left = width, top = height, bottom = -1, ink = 0;
     for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] < 80 && pixels[i+1] < 80 && pixels[i+2] < 80) ink++;
       if (pixels[i] > 220 && pixels[i+1] > 220 && pixels[i+2] < 40) {
         const y = Math.floor(i / 4 / width);
         left = Math.min(left, (i / 4) % width);
@@ -30,11 +31,23 @@ test('Next and Previous select distinct regions, including two hits within one t
         bottom = Math.max(bottom, y);
       }
     }
-    return { left: left / width, top: top / height, bottom: bottom / height };
+    return { ink, left: left / width, top: top / height, bottom: bottom / height };
   });
   await input.fill('beacon');
   await expect(result).toHaveText('1 / 3');
   await expect.poll(async () => (await painted()).left).toBeCloseTo(48 / 612, 2);
+  // Moving between hits on an already painted page should reuse the PDF pixels.
+  const draws = await page.evaluateHandle(async () => {
+    const pdf = (window as any).pdfagogo.default.registry.getInstance('pdfagogo-container').pdf;
+    const first = await pdf.getPage(1);
+    const render = first.render.bind(first);
+    const count = { value: 0 };
+    first.render = (options: unknown) => {
+      count.value++;
+      return render(options);
+    };
+    return count;
+  });
   await reader.getByRole('button', { name: 'Next match' }).click();
   await expect(result).toHaveText('2 / 3');
   await expect.poll(async () => (await painted()).left).toBeCloseTo(115 / 612, 2);
@@ -58,6 +71,19 @@ test('Next and Previous select distinct regions, including two hits within one t
     const { top, bottom } = await painted();
     return bottom - top;
   }).toBeGreaterThan(0.035);
+
+  await input.press('Escape');
+  await expect.poll(async () => (await painted()).bottom).toBeLessThan(0);
+  expect((await painted()).ink).toBeGreaterThan(0);
+  expect(await draws.evaluate(count => count.value)).toBe(0);
+
+  await input.fill('beacon');
+  await input.press('Enter');
+  await expect(result).toHaveText('1 / 3');
+  const before = await canvas.evaluate((el: HTMLCanvasElement) => el.width);
+  await reader.evaluate((el: any) => el.pdfViewer.setZoom(1, false));
+  await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width)).toBeLessThan(before);
+  await expect.poll(async () => (await painted()).left).toBeCloseTo(48 / 612, 2);
 });
 
 test('Escape during PDF text extraction leaves the search cleared', async ({ page }) => {
