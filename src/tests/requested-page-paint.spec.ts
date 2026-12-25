@@ -4,7 +4,7 @@ for (const requestedPage of [1, 600]) {
   test(`navigation to first visible PDF tile on page ${requestedPage} of 827`, async ({ page }) => {
     test.setTimeout(90_000);
     const hash = requestedPage === 1 ? '' : `#pdf-page-${requestedPage}`;
-    await page.goto('/stress-test-large-pdf.html?debug' + hash);
+    await page.goto('/stress-test-large-pdf?debug' + hash);
     const host = page.locator('#pdfagogo-container');
     const metrics = () => host.evaluate(el => (el as any).pdfViewer?.getPerformanceMetrics());
     await expect.poll(async () => (await metrics())?.requestedPagePaintMs, { timeout: 80_000 }).toBeGreaterThan(0);

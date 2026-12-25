@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { expectInk, openFixture, renderMetrics, scrollToLastPage } from './viewer-performance';
 
-const fixture = '/stress-test-large-pdf.html?debug';
+const fixture = '/stress-test-large-pdf?debug';
 
 async function heapMiB(page: Page) {
   return page.evaluate(() => {
