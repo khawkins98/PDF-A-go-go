@@ -86,10 +86,12 @@ test.describe('PDF-A-go-go Zoom Functionality', () => {
   });
 
   test.describe('touch input', () => {
-    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
     test('spreading two fingers enlarges the visible PDF page', async ({ page }) => {
       const original = await width(page);
+      const viewportScale = () => page.evaluate(() => window.visualViewport!.scale);
+      const initialScale = await viewportScale();
       const box = (await page.locator('.pdfagogo-scroll-container').boundingBox())!;
       const x = box.x + box.width / 2;
       const y = box.y + box.height / 2;
@@ -101,6 +103,7 @@ test.describe('PDF-A-go-go Zoom Functionality', () => {
       }
       await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await expect.poll(() => width(page)).toBeGreaterThan(original * 1.1);
+      expect(await viewportScale()).toBe(initialScale);
       await expectInk(page, 1);
     });
   });
@@ -124,7 +127,7 @@ test.describe('PDF-A-go-go Zoom Functionality', () => {
     await page.locator('header a').first().focus();
     await page.keyboard.press('Control+=');
     await expectZoom(page, original, 1);
-    await page.locator('#pdfagogo-container').focus();
+    await page.locator('.pdfagogo-scroll-container').click();
     await page.keyboard.press('Control+=');
     await expectZoom(page, original, 1.1);
   });
