@@ -371,6 +371,7 @@ Set via `data-*` attributes on the container element. No JavaScript initializati
 
 | Attribute | Type | Default | Description |
 |-----------|------|---------|-------------|
+| `data-max-canvas-pixels` | integer | 8388608 | [Pixel limit per page canvas](#display-canvases) |
 | `data-fullpage-cache-size` | number | 10 (desktop) / 5 (mobile) | Max full-page canvases to cache |
 | `data-text-layer-cache-size` | number | 10 (desktop) / 5 (mobile) | Max text layers to keep in DOM |
 
@@ -653,6 +654,17 @@ const viewer = container.pdfViewer;            // ScrollablePdfViewer (backward 
 
 After scrolling stops, distant pages release their canvas backing storage.
 Their layout stays in place. Returning to a page repaints it at the current zoom.
+
+For memory-constrained embeds, set `data-max-canvas-pixels="4194304"`
+(or `maxCanvasPixels: 4194304` in JavaScript) to limit each page canvas to
+about 16 MiB of RGBA pixels. Choose an integer from 262,144 to 8,388,608.
+Other values use the default of 8,388,608 pixels (32 MiB). Each axis is
+also limited to 8,192 pixels.
+
+Zoom still enlarges the page once it reaches the limit, but fine details may
+look softer. The viewer applies the same resolution to the displayed page,
+the cached full page and its tiles. Each consumes storage separately, and
+several pages and zoom levels can coexist in memory.
 
 ### Tile cache
 

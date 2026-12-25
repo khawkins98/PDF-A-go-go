@@ -29,6 +29,7 @@ export class TileRenderer {
    * @param {boolean} [options.debug=false] - Enable debug mode
    * @param {boolean} [options.isMobile=false] - Whether running on mobile
    * @param {number} [options.tileSize=512] - Size of tiles in pixels
+   * @param {number} [options.maxCanvasPixels] - Maximum backing pixels per page canvas
    * @param {number} [options.maxFullPageCacheSize] - Maximum full-page canvases to cache
    */
   constructor(options) {
@@ -48,6 +49,7 @@ export class TileRenderer {
       cacheSize,
       debug: this.debug,
       isMobile: this.isMobile,
+      maxCanvasPixels: options.maxCanvasPixels,
       maxFullPageCacheSize: options.maxFullPageCacheSize,
     });
 
@@ -253,15 +255,14 @@ export class TileRenderer {
 
       const meta = this.pageMetadata.get(pageIndex);
 
-      // For now, render all tiles for visible pages
-      // In a full implementation, we'd calculate which tiles are actually visible
-      // based on scroll position and zoom
+      // Request the whole visible page in zoomed CSS pixels. getVisibleTiles
+      // divides by zoom to convert the viewport back to page coordinates.
       const tiles = this.tileManager.getVisibleTiles(
         pageIndex,
         0, // scrollX within page
         0, // scrollY within page
-        meta.width,
-        meta.height,
+        meta.width * this.currentZoom,
+        meta.height * this.currentZoom,
         this.currentZoom,
         1 // buffer
       );
@@ -302,15 +303,13 @@ export class TileRenderer {
     if (!tileInfo) return;
 
     const ctx = canvas.getContext('2d', { alpha: false });
-    const dpr = window.devicePixelRatio || 1;
 
     // Ensure canvas is properly sized
     const displayWidth = meta.width;
     const displayHeight = meta.height;
 
     // Scale canvas for current zoom and DPR
-    const { scale } = getTierForZoom(this.currentZoom);
-    const canvasScale = scale * dpr;
+    const canvasScale = this.tileManager.canvasScale(meta, this.currentTier);
 
     // Only resize if needed
     const targetWidth = Math.ceil(displayWidth * canvasScale);
@@ -337,18 +336,8 @@ export class TileRenderer {
           pageIndex, tileX, tileY, this.currentTier
         );
 
+        const [destX, destY, destWidth, destHeight] = this.tileManager.tileBounds(meta, canvas, tileX, tileY);
         if (tileCanvas) {
-          // Calculate destination position on display canvas
-          const destX = tileX * this.tileSize * canvasScale;
-          const destY = tileY * this.tileSize * canvasScale;
-
-          // Calculate tile dimensions
-          const tileWidth = Math.min(this.tileSize, meta.width - tileX * this.tileSize);
-          const tileHeight = Math.min(this.tileSize, meta.height - tileY * this.tileSize);
-
-          const destWidth = tileWidth * canvasScale;
-          const destHeight = tileHeight * canvasScale;
-
           // Check if this tile is animating (fade-in)
           const tileKey = getTileKey(pageIndex, tileX, tileY, actualTier);
           const anim = this._tileAnimations.get(tileKey);
@@ -386,18 +375,13 @@ export class TileRenderer {
           }
         } else {
           // Draw placeholder for missing tile
-          const destX = tileX * this.tileSize * canvasScale;
-          const destY = tileY * this.tileSize * canvasScale;
-          const tileWidth = Math.min(this.tileSize, meta.width - tileX * this.tileSize);
-          const tileHeight = Math.min(this.tileSize, meta.height - tileY * this.tileSize);
-
           ctx.fillStyle = '#f0f0f0';
-          ctx.fillRect(destX, destY, tileWidth * canvasScale, tileHeight * canvasScale);
+          ctx.fillRect(destX, destY, destWidth, destHeight);
 
           if (this.debug) {
             ctx.strokeStyle = 'rgba(255, 0, 0, 0.5)';
             ctx.lineWidth = 2;
-            ctx.strokeRect(destX, destY, tileWidth * canvasScale, tileHeight * canvasScale);
+            ctx.strokeRect(destX, destY, destWidth, destHeight);
           }
         }
       }
