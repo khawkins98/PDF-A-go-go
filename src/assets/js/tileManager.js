@@ -232,6 +232,7 @@ export class TileManager {
    * @param {Object} options - Configuration options
    * @param {number} [options.tileSize=512] - Size of each tile in pixels (at 1x scale)
    * @param {number} [options.cacheSize=100] - Maximum tiles to cache
+   * @param {number} [options.maxCanvasPixels] - Maximum backing pixels per page canvas
    * @param {number} [options.maxFullPageCacheSize] - Maximum full-page canvases to cache (default: 10 desktop, 5 mobile)
    * @param {boolean} [options.isMobile=false] - Whether running on a mobile device
    * @param {boolean} [options.debug=false] - Enable debug logging
@@ -239,6 +240,9 @@ export class TileManager {
   constructor(options = {}) {
     this.tileSize = options.tileSize || 512;
     this.cacheSize = options.cacheSize || 100;
+    const limit = options.maxCanvasPixels;
+    this.maxCanvasPixels = Number.isSafeInteger(limit) && limit >= 262144
+      ? Math.min(limit, 8388608) : 8388608;
     this.debug = options.debug || false;
 
     // Detect mobile for memory limits
@@ -334,6 +338,26 @@ export class TileManager {
       const tilesY = Math.ceil(height / this.tileSize);
       console.log(`[TileManager] Registered page ${pageIndex}: ${width}x${height}, ${tilesX}x${tilesY} tiles`);
     }
+  }
+
+  // Limit backing pixels independently of CSS zoom. Leave one pixel on each
+  // axis for rounding up, including on unusually narrow or tall pages.
+  canvasScale({ width, height }, tier) {
+    const requested = RESOLUTION_TIERS[tier].scale * (window.devicePixelRatio || 1);
+    const longest = Math.max(width, height);
+    const scale = Math.min(requested, 8192 / longest);
+    if (Math.ceil(width * scale) * Math.ceil(height * scale) <= this.maxCanvasPixels) return scale;
+    return Math.sqrt(this.maxCanvasPixels / (width * height)) - 1 / Math.min(width, height);
+  }
+
+  // Use the same integer edges for extraction and composition. Independently
+  // rounding each tile's width would duplicate pixels at fractional scales.
+  tileBounds(info, canvas, x, y) {
+    const edge = (index, css, pixels) => Math.min(pixels, Math.round(index * this.tileSize * pixels / css));
+    const left = edge(x, info.width, canvas.width);
+    const top = edge(y, info.height, canvas.height);
+    return [left, top, edge(x + 1, info.width, canvas.width) - left,
+      edge(y + 1, info.height, canvas.height) - top];
   }
 
   /**
@@ -652,24 +676,22 @@ export class TileManager {
       throw new Error(`No page info for page ${pageIndex}`);
     }
 
-    // Get the tier's render scale multiplier
-    const { scale: tierScale } = getTierForZoom(RESOLUTION_TIERS[tier].minZoom);
-    const dpr = window.devicePixelRatio || 1;
+    const scale = this.canvasScale(info, tier);
 
     // Calculate the base scale needed to fit PDF to display dimensions
     const nativeViewport = info.pdfPage.getViewport({ scale: 1 });
     const baseScale = info.width / nativeViewport.width;
 
     // Final render scale combines: base scale * tier multiplier * device pixel ratio
-    const renderScale = baseScale * tierScale * dpr;
+    const renderScale = baseScale * scale;
 
     // Get the PDF page viewport at render scale
     const viewport = info.pdfPage.getViewport({ scale: renderScale });
 
     // Create full-page canvas
     const fullCanvas = document.createElement('canvas');
-    fullCanvas.width = Math.ceil(viewport.width);
-    fullCanvas.height = Math.ceil(viewport.height);
+    fullCanvas.width = Math.ceil(info.width * scale);
+    fullCanvas.height = Math.ceil(info.height * scale);
 
     const fullCtx = fullCanvas.getContext('2d', {
       alpha: false,
@@ -715,31 +737,12 @@ export class TileManager {
       return null;
     }
 
-    // Get the tier's render scale multiplier
-    const { scale: tierScale } = getTierForZoom(RESOLUTION_TIERS[tier].minZoom);
-    const dpr = window.devicePixelRatio || 1;
-
-    // Calculate tile bounds in display coordinates (CSS pixels)
-    const tileLeft = tileX * this.tileSize;
-    const tileTop = tileY * this.tileSize;
-    const tileWidth = Math.min(this.tileSize, info.width - tileLeft);
-    const tileHeight = Math.min(this.tileSize, info.height - tileTop);
-
-    if (tileWidth <= 0 || tileHeight <= 0) {
-      return null;
-    }
-
-    // Get the full-page canvas (cached or rendered)
     const fullCanvas = await this._getFullPageCanvas(pageIndex, tier);
-
-    // Convert tile position from display coordinates to render coordinates
-    const renderTileLeft = tileLeft * tierScale * dpr;
-    const renderTileTop = tileTop * tierScale * dpr;
-
-    // Create the tile canvas and extract the tile portion
+    const [renderTileLeft, renderTileTop, width, height] = this.tileBounds(info, fullCanvas, tileX, tileY);
+    if (width <= 0 || height <= 0) return null;
     const canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(tileWidth * tierScale * dpr);
-    canvas.height = Math.ceil(tileHeight * tierScale * dpr);
+    canvas.width = width;
+    canvas.height = height;
 
     const ctx = canvas.getContext('2d', {
       alpha: false,

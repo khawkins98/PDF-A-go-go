@@ -389,6 +389,7 @@ export class ScrollablePdfViewer extends EventEmitter {
         debug: this.debug,
         isMobile: this.isMobile,
         tileSize: this.isMobile ? 256 : 512,
+        maxCanvasPixels: options.maxCanvasPixels,
         maxFullPageCacheSize: options.fullpageCacheSize,
       });
 

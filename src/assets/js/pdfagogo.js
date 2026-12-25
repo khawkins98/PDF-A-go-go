@@ -193,6 +193,7 @@ function getOptionsFromDataAttrs(container) {
   if (map.workerUrl) opts.workerUrl = map.workerUrl;
 
   // Memory/performance configuration
+  if (map.maxCanvasPixels !== undefined) opts.maxCanvasPixels = Number(map.maxCanvasPixels);
   if (map.fullpageCacheSize !== undefined) opts.fullpageCacheSize = parseInt(map.fullpageCacheSize, 10);
   if (map.textLayerCacheSize !== undefined) opts.textLayerCacheSize = parseInt(map.textLayerCacheSize, 10);
 
