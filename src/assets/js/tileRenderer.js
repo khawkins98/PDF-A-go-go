@@ -403,6 +403,22 @@ export class TileRenderer {
       }
     }
 
+    // Keep PDF tiles reusable. Paint the current match only on the display
+    // canvas, including when a tile finishes fading or the zoom tier changes.
+    const highlights = this.tileManager.getHighlights(pageIndex);
+    if (highlights.length && tilesDrawn && meta.pdfPage) {
+      const viewport = meta.pdfPage.getViewport({ scale: displayWidth * canvasScale / meta.nativeWidth });
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = '#ffff00';
+      for (const { x, y, width, height } of highlights) {
+        const [left, top] = viewport.convertToViewportPoint(x, y);
+        const [right, bottom] = viewport.convertToViewportPoint(x + width, y + height);
+        ctx.fillRect(left, top, right - left, bottom - top);
+      }
+      ctx.restore();
+    }
+
     if (drawnRects) probe.composite(canvas, drawnRects);
     this.metrics.compositeOperations++;
 
@@ -543,7 +559,7 @@ export class TileRenderer {
       }
     }
 
-    // Also clear the full-page cache for this page (needed for search highlights)
+    // Also clear the full-page cache for this page
     this.tileManager.clearFullPageCache(pageIndex);
 
     // Re-request tiles

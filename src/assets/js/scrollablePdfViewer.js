@@ -1303,11 +1303,16 @@ export class ScrollablePdfViewer extends EventEmitter {
 
 
 
+  refreshHighlights(ndx) {
+    // Offscreen pages pick up the current selection when they next appear.
+    if (this._visiblePages.has(ndx + 1)) this._renderPage(ndx);
+  }
+
   rerenderPage(ndx) {
     const canvas = this.pageCanvases[ndx];
     if (!canvas) return;
 
-    // Clear both full page cache AND tile cache to force re-render with updated highlights
+    // Clear both full page cache AND tile cache to force a fresh PDF render
     if (this.tileRenderer && this.tileRenderer.tileManager) {
       this.tileRenderer.tileManager.clearFullPageCache(ndx);
       this.tileRenderer.tileManager.cache.clearPage(ndx);

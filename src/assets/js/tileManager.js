@@ -697,28 +697,6 @@ export class TileManager {
       this.activeRenderTasks.delete(cacheKey);
     }
 
-    // Draw search highlights if present for this page
-    const highlights = this.getHighlights(pageIndex);
-    if (Array.isArray(highlights) && highlights.length > 0) {
-      fullCtx.save();
-      fullCtx.globalCompositeOperation = 'multiply';
-      fullCtx.globalAlpha = 1.0;
-      fullCtx.fillStyle = 'rgba(255, 255, 0, 1)';
-
-      for (const hl of highlights) {
-        // Convert highlight coordinates from PDF space to viewport space
-        const [x1, y1] = viewport.convertToViewportPoint(hl.x, hl.y);
-        const [x2, y2] = viewport.convertToViewportPoint(hl.x + hl.width, hl.y + hl.height);
-        const left = Math.min(x1, x2);
-        const top = Math.min(y1, y2);
-        const width = Math.abs(x2 - x1);
-        const height = Math.abs(y2 - y1);
-        fullCtx.fillRect(left, top, width, height);
-      }
-
-      fullCtx.restore();
-    }
-
     if (this.debug) {
       console.log(`[TileManager] Rendered full page ${pageIndex} at tier ${tier} (${fullCanvas.width}x${fullCanvas.height})`);
     }
@@ -1023,7 +1001,7 @@ export class TileManager {
 
   /**
    * Clear the full-page cache for a specific page (all tiers).
-   * Used when re-rendering a page (e.g., for search highlights).
+   * Used when forcing a new PDF render.
    * @param {number} pageIndex - Page index to clear
    */
   clearFullPageCache(pageIndex) {

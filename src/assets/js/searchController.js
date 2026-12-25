@@ -408,8 +408,9 @@ export class SearchController {
    * @private
    */
   _rerenderPage(pageIdx) {
-    // rerenderPage clears caches and re-renders the page with updated highlights.
-    if (this.viewer && typeof this.viewer.rerenderPage === 'function') {
+    if (this.viewer?.refreshHighlights) {
+      this.viewer.refreshHighlights(pageIdx);
+    } else if (this.viewer && typeof this.viewer.rerenderPage === 'function') {
       this.viewer.rerenderPage(pageIdx);
     }
   }
