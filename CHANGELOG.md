@@ -7,6 +7,34 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 Releases are tagged in git (`v1.5`, `v1.6`, …); the `package.json` version is
 realigned with the tag as of 1.6.0.
 
+## [Unreleased]
+
+### Reading and sharing
+
+- Search starts showing matches while the rest of the document loads. A
+  trailing `+` means the count can grow. Readers can retry a failed search.
+- Passage links bring the match into view on phones. If clipboard access
+  fails, the viewer explains how to copy the selected link.
+- Zoom in on a long report and select the zoom percentage to reset without
+  losing your page. Navigation respects reduced motion.
+- Distant pages release canvas memory and restore selectable text on return.
+  At high zoom, a page canvas uses up to 8,388,608 pixels by default.
+  Fine details can look softer beyond that limit.
+
+### Upgrading an embed
+
+- Existing embeds still load immediately and leave reading history off.
+  Use [the embedding guide](EMBEDDING.md) to enable `data-loading="lazy"`
+  or `data-remember-page="true"` for individual viewers.
+- Self-hosters should deploy the whole [viewer folder](EMBEDDING.md#hosting-and-content-security-policy)
+  to keep the PDF.js 6.5.438 worker, script and stylesheet together.
+  The original top-level files remain available.
+- Hosts can call `viewer.fitPage()` or `viewer.fitPage('width')` after
+  initialization. If your app replaces or destroys a viewer while
+  `initializeContainer()` is pending, handle the rejected `AbortError`.
+- Contributors should follow [local setup](CONTRIBUTING.md#local-setup)
+  for the updated Node.js requirements, Git hooks and WebKit tests.
+
 ## [2.0.1] - 2026-12-01
 
 - Restore missing page navigation, outline, download and share icons in the

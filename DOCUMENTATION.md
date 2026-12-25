@@ -911,7 +911,7 @@ The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to G
 
 1. Checkout repository
 2. Install dependencies (`yarn install --frozen-lockfile`)
-3. Type-check tests with `yarn tsc` and install the Chromium and Firefox browsers
+3. Type-check tests with `yarn tsc` and install Chromium, Firefox and WebKit
 4. Build and test (`yarn test` -- builds, starts server, runs Playwright)
 5. Check bundle size (`yarn size`)
 6. On pushes to `main`, pass the tested `dist/` files to a separate job that
