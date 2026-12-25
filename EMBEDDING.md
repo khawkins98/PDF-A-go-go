@@ -192,6 +192,6 @@ Focus the viewer before using `Ctrl/Cmd` plus `+`, `-` or `0` to zoom/reset.
 Arrow keys change pages. See [accessibility](DOCUMENTATION.md#accessibility) for
 focus and screen-reader behavior. Touch devices also support pinch zoom.
 
-The automated suite uses Chromium. Test your intended Firefox/Safari versions,
-mobile devices, CSP and cross-origin PDF host before shipping an integration;
-this guide does not establish exact minimum browser versions.
+The automated suite covers Chromium, selected reading and sharing flows in
+WebKit and native scrolling in Firefox. Before shipping, test your target
+browsers and mobile devices with your CSP and PDF host.

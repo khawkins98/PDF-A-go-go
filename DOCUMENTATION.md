@@ -867,7 +867,7 @@ Located in `src/examples/` and `src/tests/`:
 |------|---------|
 | `index.html` | Basic viewer with standard PDF |
 | `double-spread.html` | Large 12MB PDF for spread testing |
-| `stress-test-large-pdf.html` | 827-page document for stress tests |
+| `stress-test-large-pdf.html` | 827-page document. Append `?debug` to show rendering metrics and tile boundaries. |
 | `html-download-example.html` | HTML redirect/proxy handling |
 | `html-download-example-iframe.html` | Simulated institutional repository redirect |
 | `remote-pdf-allowed.html` | CORS-enabled remote PDF loading |
@@ -923,7 +923,7 @@ The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to G
 
 1. Checkout repository
 2. Install dependencies (`yarn install --frozen-lockfile`)
-3. Type-check tests with `yarn tsc` and install the Chromium and Firefox browsers
+3. Type-check tests with `yarn tsc` and install Chromium, Firefox and WebKit
 4. Build and test (`yarn test` -- builds, starts server, runs Playwright)
 5. Check bundle size (`yarn size`)
 6. On pushes to `main`, pass the tested `dist/` files to a separate job that
@@ -937,7 +937,7 @@ The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to G
    whose deployment message identifies that source revision. Refresh these
    references before approving a cutover.
 2. From a clean checkout run `yarn install --frozen-lockfile`,
-   `yarn playwright install --with-deps chromium firefox`, `yarn test` and
+   `yarn playwright install --with-deps chromium firefox webkit`, `yarn test` and
    `yarn size`. Record test counts and both gzip measurements for that SHA.
    Check the README embed and open an existing single-viewer page link in a
    fresh tab. On a two-viewer host, copy a link to the second occurrence of

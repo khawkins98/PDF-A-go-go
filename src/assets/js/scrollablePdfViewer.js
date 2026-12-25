@@ -1342,11 +1342,16 @@ export class ScrollablePdfViewer extends EventEmitter {
     this._renderPage(ndx);
   }
 
-  // Add a method to get performance metrics
+  // Only the latest duration for each page is retained across repeated visits.
+  _averageHighResTime() {
+    const times = Object.values(this.metrics.highResUpgradeTimes);
+    return times.length ? times.reduce((a, b) => a + b, 0) / times.length : 0;
+  }
+
   getPerformanceMetrics() {
     if (!this.debug) return null;
 
-    const avgHighResTime = Object.values(this.metrics.highResUpgradeTimes).reduce((a, b) => a + b, 0) / this.metrics.totalHighResUpgrades;
+    const avgHighResTime = this._averageHighResTime();
 
     return {
       canvasBytes: this.tileRenderer?.estimateCanvasBytes(Object.values(this.pageCanvases)) ?? null,
@@ -1394,10 +1399,8 @@ export class ScrollablePdfViewer extends EventEmitter {
        Object.values(this.metrics.pageRenderTimes).length).toFixed(2) :
       'N/A';
 
-    const avgHighResTime = Object.values(this.metrics.highResUpgradeTimes).length ?
-      (Object.values(this.metrics.highResUpgradeTimes).reduce((a, b) => a + b, 0) /
-       Object.values(this.metrics.highResUpgradeTimes).length).toFixed(2) :
-      'N/A';
+    const avgHighResTime = this.metrics.totalHighResUpgrades ?
+      this._averageHighResTime().toFixed(2) : 'N/A';
 
     const totalMemoryFreed = Object.values(this.metrics.memoryUsage)
       .reduce((total, item) => total + (item.freed || 0), 0);

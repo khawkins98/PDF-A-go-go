@@ -35,10 +35,7 @@ jobs:
         run: yarn tsc
 
       - name: Install Playwright browsers
-        run: yarn playwright install --with-deps chromium
-
-      - name: Install Firefox for scrollbar regression coverage
-        run: yarn playwright install --with-deps firefox
+        run: yarn playwright install --with-deps chromium firefox webkit
 
       - name: Build and test
         run: yarn test

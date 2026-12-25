@@ -22,7 +22,7 @@ Yarn Classic 1.22.22. From the repository root, run
 
 ```sh
 yarn install --frozen-lockfile
-yarn playwright install --with-deps chromium firefox
+yarn playwright install --with-deps chromium firefox webkit
 ```
 
 Run `yarn dev` to preview the viewer at <http://localhost:9000>. Stop the dev

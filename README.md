@@ -44,8 +44,8 @@ This is a read-only viewer: no annotations, form filling, password prompt,
 thumbnail sidebar, rotation or print control. Outline navigation works for PDFs
 with bookmarks; users can download the PDF to print it.
 
-Use modern evergreen browsers. CI runs the full Chromium suite and a focused
-Firefox scrollbar check. Validate Safari and mobile devices for your deployment.
+Use modern evergreen browsers. CI runs the full Chromium suite and focused
+WebKit reading and Firefox scrollbar checks. Validate Safari and mobile devices for your deployment.
 Restrictive hosts may need CSP changes, including inline styles; read the
 [hosting recipe](EMBEDDING.md#hosting-and-content-security-policy) before adopting it.
 
