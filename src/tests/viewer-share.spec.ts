@@ -117,7 +117,7 @@ test('changing the selected passage retires the previous manual link', async ({ 
   await copy.click();
   const first = await link.inputValue();
   const next = page.getByRole('button', { name: 'Next match' });
-  await next.click();
+  await next.press('Enter');
   await expect(link).toBeHidden();
   await expect(next).toBeFocused();
   await copy.click();
@@ -141,7 +141,7 @@ test('late clipboard denial never overrides a newer selection', async ({ page })
   await search.press('Enter');
   await page.getByRole('button', { name: 'Copy passage link' }).click();
   const next = page.getByRole('button', { name: 'Next match' });
-  await next.click();
+  await next.press('Enter');
   await page.evaluate(() => (window as any).denyCopy());
   await expect(next).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Copy the selected link manually.' })).toBeHidden();

@@ -10,7 +10,7 @@
   </header>
   <main>
     <h1>Many Pages (827)</h1>
-    <p>An 827-page document. Useful for seeing how the viewer handles scrolling and memory with a big page count.</p>
+    <p>Try jumping to page 600 using the page number field. To zoom in, focus the viewer and press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>+</kbd>. Select the zoom percentage to reset.</p>
     <div class="feature-list">
       <span class="badge">827 Pages</span>
       <span class="badge">Virtual Scroll</span>
@@ -25,9 +25,13 @@
           data-show-download="true"
           data-show-fullscreen="true"
           data-show-resize-grip="true"
-          data-debug="true"
           data-default-page="1">
     </div>
+    <script>
+      if (new URLSearchParams(location.search).has('debug')) {
+        document.getElementById('pdfagogo-container').dataset.debug = 'true';
+      }
+    </script>
   </main>
 </body>
 </html>

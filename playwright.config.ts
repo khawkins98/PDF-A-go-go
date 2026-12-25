@@ -18,6 +18,11 @@ const config: PlaywrightTestConfig = {
       },
     },
     {
+      name: 'webkit-reading',
+      testMatch: '**/{lazy-loading,reading-position,self-host,viewer-share,zoom-recovery}.spec.ts',
+      use: { browserName: 'webkit' },
+    },
+    {
       name: 'firefox-scrollbar',
       testMatch: '**/scrollbar.spec.ts',
       use: { browserName: 'firefox' },
