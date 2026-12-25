@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectInk } from './viewer-performance';
 
 const MiB = 1024 * 1024;
 
@@ -10,24 +11,6 @@ async function snapshot(page: Page) {
     const display = canvases.reduce((sum, c) => sum + c.width * c.height * 4, 0);
     return { ...canvasBytes, requestedPagePaintMs, measuredDisplay: display };
   });
-}
-
-// These fixture pages contain dark text. A placeholder or a blank white
-// composite can be visible and have its final dimensions before the PDF paints.
-async function expectInk(page: Page, number: number) {
-  const canvas = page.locator(`canvas.pdfagogo-page-canvas[data-page="${number}"]`);
-  await expect(canvas).toBeInViewport();
-  await expect.poll(() => canvas.evaluate((source: HTMLCanvasElement) => {
-    const sample = document.createElement('canvas');
-    sample.width = sample.height = 192;
-    const ctx = sample.getContext('2d')!;
-    ctx.drawImage(source, 0, 0, 192, 192);
-    const pixels = ctx.getImageData(0, 0, 192, 192).data;
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i + 3] && Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) < 160) return true;
-    }
-    return false;
-  })).toBe(true);
 }
 
 test('retained canvas storage stays bounded and a distant page repaints on return', async ({ page }) => {
