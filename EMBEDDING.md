@@ -19,6 +19,22 @@ JavaScript methods.
   data-show-share="true"></div>
 ```
 
+## Defer an offscreen PDF
+
+For a report lower down the page, reserve the usual viewer space and delay
+the PDF request and worker startup until the reader approaches it.
+
+```html
+<div class="pdfagogo-container" id="appendix"
+  data-pdf-url="./appendix.pdf" data-loading="lazy"></div>
+```
+
+Page and passage links targeting this viewer start it immediately. So does
+an explicit call to `pdfagogo.default.initializeContainer`. The registry can
+cancel a waiting viewer with `destroyInstance('appendix')`. Removing its
+container before loading also cancels it. Browsers without
+`IntersectionObserver` load eagerly, as do embeds without `data-loading="lazy"`.
+
 ## Dark theme for a dashboard
 
 ```html

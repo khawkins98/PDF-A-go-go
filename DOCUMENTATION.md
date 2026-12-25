@@ -318,6 +318,7 @@ Set via `data-*` attributes on the container element. No JavaScript initializati
 | Attribute | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `data-pdf-url` | string | `"./example.pdf"` | URL of the PDF to load |
+| `data-loading` | string | `"eager"` | Set [`lazy`](EMBEDDING.md#defer-an-offscreen-pdf) to delay automatic PDF loading until within 300 CSS pixels of the viewport |
 | `data-default-page` | number | `1` | Initial page to display |
 
 ### UI feature toggles
