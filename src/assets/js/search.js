@@ -118,8 +118,21 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
     }
   }
 
+  let scanning = false;
+  function showCounter() {
+    const current = searchController.getCurrentMatchNumber();
+    const total = searchController.getMatchCount();
+    setResultText(format(t.searchCounter, { current, total: scanning ? total + '+' : total }));
+    showNavButtons(true);
+    // Wrapping and passage links require the final set of matches.
+    if (passageButton) passageButton.hidden = scanning;
+    prevMatchBtn.disabled = scanning && current === 1;
+    nextMatchBtn.disabled = scanning && current === total;
+  }
+
   // Navigate to a match by index, reflecting controller state into the UI.
   function showMatch(idx) {
+    if (scanning && (idx < 0 || idx >= searchController.getMatchCount())) return;
     const result = searchController.goToMatch(idx);
     if (!result) {
       setResultText(t.noMatches);
@@ -127,14 +140,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
       return;
     }
 
-    // Reflect controller state into the UI first, so the match counter and nav
-    // buttons update synchronously even if the page scroll below is slow or
-    // throws (scrolling is a side-effect, not part of the navigation contract).
-    setResultText(format(t.searchCounter, {
-      current: searchController.getCurrentMatchNumber(),
-      total: searchController.getMatchCount()
-    }));
-    showNavButtons(true);
+    showCounter();
 
     try {
       setPageByNumber(result.pageNum, result.position);
@@ -150,16 +156,41 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
     const query = searchBox ? searchBox.value.trim() : '';
     if (!query) return;
     const request = ++revision;
+    scanning = true;
     showNavButtons(false);
     setResultText('...');
+    let selected = false;
+    let lastUpdate = -Infinity;
     try {
-      await searchController.search(query.toLowerCase());
+      await searchController.search(query.toLowerCase(), (scanned, pages) => {
+        if (request !== revision) return;
+        const now = performance.now();
+        if (!selected && searchController.hasMatches()) {
+          selected = true;
+          showMatch(0);
+        } else {
+          // Limit announcements from the live region during rapid batches.
+          if (now - lastUpdate < 400) return;
+          if (selected) showCounter();
+          else setResultText(format(t.searchProgress, { percent: Math.floor(scanned * 100 / pages) }));
+        }
+        lastUpdate = now;
+      });
     } catch {
-      if (request === revision && instance.isValid()) setResultText(t.searchFailed);
+      if (request === revision && instance.isValid()) {
+        scanning = false;
+        showNavButtons(false);
+        setResultText(t.searchFailed);
+      }
       return;
     }
-    if (request !== revision || searchController.getLastQuery() !== query.toLowerCase()) return;
-    if (searchController.hasMatches()) {
+    if (request !== revision) return;
+    scanning = false;
+    if (searchController.getLastQuery() !== query.toLowerCase()) return;
+    if (selected) {
+      // Preserve the reader's selection and scroll position when the scan ends.
+      showCounter();
+    } else if (searchController.hasMatches()) {
       showMatch(0);
     } else {
       setResultText(t.noMatches);
@@ -171,6 +202,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
   function clearSearch() {
     clearTimeout(searchTimeout);
     revision++;
+    scanning = false;
     if (searchBox) searchBox.value = '';
     searchController.clearSearch();
     setResultText('');
@@ -198,6 +230,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
         // A manual search supersedes any pending debounced one.
         clearTimeout(searchTimeout);
         const query = searchBox.value.trim().toLowerCase();
+        if (scanning && !searchController.hasMatches()) return;
         if (query && query === searchController.getLastQuery()?.toLowerCase() && searchController.hasMatches()) {
           // Same query - navigate matches
           if (e.shiftKey) {
@@ -218,6 +251,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
     // Live search as user types (debounced)
     searchBox.addEventListener('input', function () {
       revision++;
+      scanning = false;
       searchController.clearSearch();
       setResultText('');
       showNavButtons(false);
