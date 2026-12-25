@@ -273,6 +273,8 @@ viewer.setZoom(level, animate)  // Set zoom level (0.25-5.0)
 viewer.zoomIn()                 // Zoom in by 10%
 viewer.zoomOut()                // Zoom out by 10%
 viewer.resetZoom()              // Reset to 100%
+viewer.fitPage()                // Center the whole current page
+viewer.fitPage('width')         // Fit its width and start at the top
 viewer.getZoom()                // Get current zoom level
 
 // Rendering
@@ -791,7 +793,13 @@ sibling stays pending on its own default page.
 | `Ctrl/Cmd 0` | Reset zoom to 100% |
 | `Enter` | Activate focused element |
 
-**Note**: Keyboard zoom requires the viewer container to be focused. The container has `tabindex="0"` set automatically.
+Focus the viewer before using keyboard zoom. At any zoom level other than
+100%, activate the percentage button in the toolbar to reset zoom. Hosts can
+also [fit the current page or its width](#api-reference) after the page loads.
+Fit uses the current viewport and the same 25% to 500% range as manual zoom.
+
+With reduced motion enabled, page navigation and zoom are immediate and
+new tiles appear without fading in.
 
 ### Screen reader support
 

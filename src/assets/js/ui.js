@@ -483,7 +483,8 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
 
   // Right section: zoom + actions
   const rightSection = toolbarSection('pdfagogo-toolbar-right');
-  const zoomIndicator = document.createElement('span');
+  const zoomIndicator = document.createElement('button');
+  zoomIndicator.type = 'button';
   zoomIndicator.className = 'pdfagogo-zoom-indicator';
   zoomIndicator.setAttribute('aria-live', 'polite');
   rightSection.appendChild(zoomIndicator);
@@ -817,7 +818,15 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
 
   // Zoom indicator - show when zoomed, hide at 100%
   const zoomIndicator = toolbar.querySelector(".pdfagogo-zoom-indicator");
-  if (zoomIndicator) zoomIndicator.style.display = "none"; // Hidden by default
+  if (zoomIndicator) {
+    zoomIndicator.style.display = "none";
+    zoomIndicator.title = t.shortcutResetZoom;
+    zoomIndicator.setAttribute("aria-label", t.shortcutResetZoom);
+    zoomIndicator.onclick = () => {
+      viewer.resetZoom();
+      container.focus({ preventScroll: true });
+    };
+  }
   viewer.on("zoom", ({ level, percentage }) => {
     if (zoomIndicator) {
       if (Math.abs(level - 1.0) < 0.01) {
@@ -825,7 +834,9 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
         zoomIndicator.style.display = "none";
       } else {
         zoomIndicator.style.display = "";
-        zoomIndicator.textContent = format(t.zoomLevel, { percent: percentage });
+        const label = format(t.zoomLevel, { percent: percentage });
+        zoomIndicator.textContent = label + ' ↺';
+        zoomIndicator.setAttribute('aria-label', label + ', ' + t.shortcutResetZoom);
       }
     }
   });

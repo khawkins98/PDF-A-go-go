@@ -435,7 +435,9 @@ export class TileRenderer {
     this.metrics.tilesRendered++;
 
     // Re-composite the page to show the new tile
-    if (tier === this.currentTier) {
+    if (tier === this.currentTier && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this._compositePageTiles(pageIndex);
+    } else if (tier === this.currentTier) {
       // Track tile for fade-in animation
       const tileKey = getTileKey(pageIndex, tileX, tileY, tier);
       this._tileAnimations.set(tileKey, {
