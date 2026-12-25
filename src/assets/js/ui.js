@@ -584,25 +584,55 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     const originalHTML = shareBtn.innerHTML;
     const manualLink = document.createElement('input');
     manualLink.readOnly = true;
-    manualLink.hidden = true;
     manualLink.setAttribute('aria-label', t.copyLinkManually);
-    shareBtn.after(manualLink);
+    const fallback = document.createElement('div');
+    fallback.className = 'pdfagogo-manual-copy';
+    fallback.hidden = true;
+    const instruction = document.createElement('label');
+    instruction.textContent = t.copyLinkManually;
+    instruction.appendChild(manualLink);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = t.closeManualLink;
+    fallback.append(instruction, close);
+    toolbar.after(fallback);
+
+    let opener;
+    function dismiss() {
+      fallback.hidden = true;
+      statusRegion.textContent = '';
+      if (opener?.offsetWidth) opener.focus();
+      else shareBtn.focus();
+    }
+    close.onclick = dismiss;
+    fallback.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        dismiss();
+        event.stopPropagation();
+      } else if (event.key.startsWith('Arrow')) {
+        // Keep caret movement in the URL from navigating the PDF.
+        event.stopPropagation();
+      }
+    });
     let resetTimer;
-    const copyLink = async url => {
+    const copyLink = async (url, source = shareBtn) => {
       if (shareBtn.disabled) return;
       clearTimeout(resetTimer);
       shareBtn.disabled = true;
       shareBtn.innerHTML = originalHTML;
       shareBtn.classList.remove("copied");
       statusRegion.textContent = "";
-      manualLink.hidden = true;
+      fallback.hidden = true;
       try {
         await navigator.clipboard.writeText(url);
       } catch {
         manualLink.value = url;
-        manualLink.hidden = false;
+        opener = source;
+        fallback.hidden = false;
         manualLink.focus();
         manualLink.select();
+        manualLink.scrollLeft = 0;
         statusRegion.textContent = t.copyLinkManually;
         return;
       } finally {
@@ -617,7 +647,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
       }, 1500);
     };
     shareBtn.onclick = () => copyLink(pageLink(container, currentPage).href);
-    copyPassage = passage => copyLink(passageLink(container, passage).href);
+    copyPassage = (passage, source) => copyLink(passageLink(container, passage).href, source);
   }
 
   // Download button

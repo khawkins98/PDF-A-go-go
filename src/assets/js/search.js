@@ -69,13 +69,14 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
   if (copyPassage) {
     passageButton = document.createElement('button');
     passageButton.type = 'button';
+    passageButton.className = 'pdfagogo-copy-passage';
     passageButton.textContent = t.sharePassage;
     passageButton.setAttribute('aria-label', t.sharePassage);
     passageButton.onclick = () => {
       const passage = searchController.selectedPassage();
-      if (passage) copyPassage(passage);
+      if (passage) copyPassage(passage, passageButton);
     };
-    searchControls.appendChild(passageButton);
+    toolbarCenter.appendChild(passageButton);
   }
   const prevMatchBtn = searchControls.querySelector('.pdfagogo-prev-match-btn');
   const nextMatchBtn = searchControls.querySelector('.pdfagogo-next-match-btn');

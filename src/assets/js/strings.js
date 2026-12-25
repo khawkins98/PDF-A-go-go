@@ -26,6 +26,7 @@ export const defaultStrings = {
   shareLabel: 'Share link', // aria-label
   shareTitle: 'Copy link to this page', // title
   outline: 'Table of contents', // outline toggle + panel label
+  closeManualLink: 'Close',
   copyLinkManually: 'Copy the selected link manually.',
   linkCopied: 'Link copied', // transient screen-reader status
 

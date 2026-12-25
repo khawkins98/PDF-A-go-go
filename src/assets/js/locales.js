@@ -27,6 +27,7 @@ export const locales = {
     shareLabel: 'Link teilen',
     shareTitle: 'Link zu dieser Seite kopieren',
     outline: 'Inhaltsverzeichnis',
+    closeManualLink: 'Schließen',
     copyLinkManually: 'Kopieren Sie den ausgewählten Link manuell.',
     linkCopied: 'Link kopiert',
     searchPlaceholder: 'Suchen …',

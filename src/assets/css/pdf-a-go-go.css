@@ -122,6 +122,7 @@
   gap: 1rem;
 }
 .pdfagogo-container {
+  container-type: inline-size;
   width: 100%;
   height: 80vh;
   border: 1px solid var(--pdfagogo-border);
@@ -222,6 +223,9 @@
 }
 .pdfagogo-toolbar-center {
   flex: 1 1 auto;
+  flex-wrap: wrap;
+  height: auto;
+  min-width: 0;
   justify-content: center;
 }
 .pdfagogo-toolbar-right {
@@ -480,8 +484,49 @@
   opacity: 0.3;
   cursor: default;
 }
-/* Responsive toolbar */
-@media (max-width: 480px) {
+.pdfagogo-toolbar .pdfagogo-copy-passage {
+  height: auto;
+  min-height: 32px;
+  line-height: 1.25;
+  color: var(--pdfagogo-text-primary);
+  background: var(--pdfagogo-bg-subtle);
+}
+.pdfagogo-manual-copy:not([hidden]) {
+  display: flex;
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 8px;
+  background: var(--pdfagogo-bg-toolbar);
+  color: var(--pdfagogo-text-primary);
+  font-size: 14px;
+  text-align: start;
+}
+.pdfagogo-manual-copy label {
+  flex: 1;
+  min-width: 0;
+}
+.pdfagogo-manual-copy input,
+.pdfagogo-manual-copy button {
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 4px 8px;
+  color: inherit;
+  background: var(--pdfagogo-bg-input);
+  border: 1px solid var(--pdfagogo-border);
+  border-radius: 4px;
+}
+.pdfagogo-manual-copy input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font-size: 16px;
+}
+.pdfagogo-manual-copy button {
+  cursor: pointer;
+}
+/* Adapt to the width of the embed, including narrow columns on desktop. */
+@container (max-width: 600px) {
   .pdfagogo-toolbar {
     flex-wrap: wrap;
     padding: 6px 8px;
@@ -489,7 +534,8 @@
     min-height: auto;
   }
   .pdfagogo-toolbar-section {
-    height: 28px;
+    height: auto;
+    gap: 4px;
   }
   .pdfagogo-toolbar-center {
     order: 3;
@@ -498,10 +544,21 @@
   }
   .pdfagogo-search-group {
     width: 100%;
+    min-width: 0;
+    height: 38px;
   }
   .pdfagogo-search-group .pdfagogo-search-input {
     flex: 1;
+    min-width: 0;
     width: auto;
+    font-size: 16px;
+  }
+  .pdfagogo-search-group button {
+    min-width: 32px;
+    height: 32px;
+  }
+  .pdfagogo-toolbar .pdfagogo-copy-passage {
+    width: 100%;
   }
 }
 .pdfagogo-loading {
