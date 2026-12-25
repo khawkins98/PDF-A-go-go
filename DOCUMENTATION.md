@@ -39,7 +39,7 @@ PDF-A-go-go is a PDF viewer built on PDF.js. Include one JS file and one CSS fil
 ### Technology
 
 - **Core**: Vanilla JavaScript (ES6+), no framework
-- **PDF Engine**: `pdfjs-dist` v5.4.530 (Mozilla PDF.js)
+- **PDF Engine**: `pdfjs-dist` v6.5.438 (Mozilla PDF.js)
 - **Build**: Webpack 5
 - **Tests**: Playwright (E2E)
 - **Styling**: CSS with Grid/Flexbox and custom properties

@@ -40,7 +40,7 @@ let customWorkerUrl = null;
  * @param {string} url - URL to the PDF.js worker script
  * @example
  * // Use a CDN-hosted worker
- * setWorkerUrl('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs');
+ * setWorkerUrl('https://cdn.example.com/pdf-a-go-go.worker.js');
  *
  * @example
  * // Use a locally hosted worker
@@ -204,7 +204,7 @@ export async function loadPdfWithProgress(url, onProgress, options = {}) {
       const pdfUrl = URL.createObjectURL(pdfBlob);
 
       // Load the PDF with PDF.js
-      const loadingTask = pdfjsLib.getDocument(pdfUrl);
+      const loadingTask = pdfjsLib.getDocument({ url: pdfUrl });
       if (onProgress && loadingTask.onProgress !== undefined) {
         loadingTask.onProgress = function (progressData) {
           if (progressData && progressData.loaded && progressData.total) {
@@ -225,7 +225,7 @@ export async function loadPdfWithProgress(url, onProgress, options = {}) {
     }
 
     // If it's a PDF or other content, load directly with PDF.js
-    const loadingTask = pdfjsLib.getDocument(url);
+    const loadingTask = pdfjsLib.getDocument({ url });
     if (onProgress && loadingTask.onProgress !== undefined) {
       loadingTask.onProgress = function (progressData) {
         if (progressData && progressData.loaded && progressData.total) {

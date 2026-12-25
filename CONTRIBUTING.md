@@ -14,7 +14,7 @@ Open an issue at https://github.com/khawkins98/PDF-A-go-go/issues. Useful detail
 ## Proposing changes
 
 1. Branch from the release line you are targeting (`v2` for v2 work).
-2. Run `yarn install --frozen-lockfile` with Yarn Classic 1.22.22. Commit the updated `yarn.lock` with intentional dependency changes.
+2. Use Node.js 22.18+ and run `yarn install --frozen-lockfile` with Yarn Classic 1.22.22. Commit the updated `yarn.lock` with intentional dependency changes.
 3. `yarn test` runs the Playwright suite (it auto-runs `yarn build` first via the `pretest` hook).
 4. Open a draft PR while you iterate.
 
@@ -46,7 +46,7 @@ against source and the built bundle; a shorter README alone is not validation.
 The CLAUDE.md file is the canonical list. The most important ones:
 
 - **Source is vanilla JS; tests are TypeScript.** Don't convert source files in `src/assets/js/` to TypeScript or introduce framework patterns.
-- **PDF.js is v5.x.** Older v4 patterns from blog posts or Stack Overflow won't work — verify against the v5 API.
+- **PDF.js is v6.x.** Check examples against the v6 API before using them.
 - **0-based vs 1-based pages.** Internal `currentPage` and `go_to_page()` are 0-based. Public `goToPage()` (on both `ScrollablePdfViewer` and `ViewerInstance`) is 1-based. Don't conflate them.
 - **CSS is plain CSS** — no preprocessor, no modules. It's copied through by CopyPlugin.
 - **Scope hoisting stays disabled** in the webpack production build — re-enabling causes `pdfjs-dist` module-registry collisions.

@@ -12,7 +12,7 @@ test('scrollbar input reaches the PDF and edge wheels scroll the host', async ({
   await page.locator('.pdfagogo-page-canvas').first().waitFor();
   const scroller = page.locator('.pdfagogo-scroll-container');
   const top = () => scroller.evaluate(el => el.scrollTop);
-  const metrics = await scroller.evaluate(el => {
+  const metrics = await scroller.evaluate((el: HTMLElement) => {
     const rect = el.getBoundingClientRect();
     return { left: rect.left, right: rect.right, y: rect.top + rect.height / 2,
       gutter: el.offsetWidth - el.clientWidth };

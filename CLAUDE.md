@@ -6,7 +6,7 @@ This file covers common gotchas and exceptions. For standard guidance, see `READ
 
 - **Use `yarn`, not `npm`**. There is no `package-lock.json`; the project uses yarn exclusively.
 - **Source is vanilla JS; tests are TypeScript.** Source files in `src/assets/js/` are plain `.js`. Only Playwright test files (`src/tests/*.spec.ts`) are TypeScript. Don't convert source to TS or introduce framework patterns.
-- **PDF.js v5.x — not v4.** The `pdfjs-dist` dependency is v5.x, which has breaking API changes from v4. Don't use v4 patterns from older docs/examples.
+- **PDF.js v6.x.** Verify examples against the installed `pdfjs-dist` version.
 - **Internal `currentPage` property and `go_to_page()` on ScrollablePdfViewer are 0-based. Public `goToPage()` on both ScrollablePdfViewer and ViewerInstance is 1-based.**
 - **CSS is plain CSS, not bundled by webpack.** It's copied as-is by CopyPlugin. No preprocessor, no CSS modules.
 - **`yarn test` runs `yarn build` first** (via `pretest` hook). Don't build separately before testing.
