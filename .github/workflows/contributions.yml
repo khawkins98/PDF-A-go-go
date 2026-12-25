@@ -1,0 +1,33 @@
+name: Contribution checks
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: contribution-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  conventions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - name: Check whitespace introduced by this PR
+        run: git diff --check HEAD^ HEAD
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Check PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-message.js --pr-title
+      - name: Test contribution checks
+        run: node --test scripts/*.test.js
+      - name: Check local documentation links
+        run: node scripts/check-links.js
