@@ -146,3 +146,22 @@ test('late clipboard denial never overrides a newer selection', async ({ page })
   await expect(next).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Copy the selected link manually.' })).toBeHidden();
 });
+
+test('a phone recipient sees the selected passage without scrolling past the host introduction', async ({ browser }) => {
+  const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  const sender = await browser.newPage(phone);
+  const recipient = await browser.newPage(phone);
+  try {
+    await sender.goto('/');
+    await sender.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+    await sender.getByRole('textbox', { name: 'Search in document' }).fill('PDF');
+    await sender.getByRole('button', { name: 'Next match' }).tap();
+    await sender.getByRole('button', { name: 'Copy passage link' }).tap();
+    const url = await sender.getByRole('textbox', { name: 'Copy the selected link manually.' }).inputValue();
+    await recipient.goto(url);
+    await expect(recipient.locator('.pdfagogo-search-result')).toHaveText(/^2 \/ /);
+    await expect(recipient.locator('.pdfagogo-text-layer').getByText('An embeddable PDF viewer for the web')).toBeInViewport();
+  } finally {
+    await Promise.all([sender.close(), recipient.close()]);
+  }
+});

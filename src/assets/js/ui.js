@@ -902,7 +902,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     if (!destination) return;
     const { page: pageNum, passage: selector } = destination;
     baseSetPageByNumber(pageNum);
-    if (document.querySelectorAll('.pdfagogo-container').length > 1) {
+    if (selector || document.querySelectorAll('.pdfagogo-container').length > 1) {
       container.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }
     setPageSource('hash');
