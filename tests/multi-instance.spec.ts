@@ -114,12 +114,13 @@ test.describe('Multi-Instance Isolation', () => {
   });
 
   test('Destroy one leaves other intact', async ({ page }) => {
+    await expect.poll(() => page.workers().length).toBe(2);
     // Destroy viewer-a
     await page.evaluate(() => {
       const container = document.querySelector('#viewer-a') as any;
       container._pdfagogoInstance?.destroy();
     });
-    await page.waitForTimeout(500);
+    await expect.poll(() => page.workers().length).toBe(1);
 
     // Viewer-b should still be functional - navigate to page 2
     const pageInputB = page.locator('#viewer-b .pdfagogo-goto-page');

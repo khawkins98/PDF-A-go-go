@@ -13,7 +13,7 @@
       <p><small>This website is operated by</small></p>
       <div class=undrr-logo> </div>
     </article>
-    <script>var mediaId=window.location.href.replace(/\/$/,""),downloadLinkUrl="https://www.undrr.org/media/"+(mediaId=mediaId.substr(mediaId.lastIndexOf("/")+1))+"/download?startDownload=20250516",downloadLinkElement=document.querySelector(".download-direct-link");downloadLinkElement.setAttribute("href",downloadLinkUrl);</script>
+    <script>var mediaId=window.location.href.replace(/\/$/,``);mediaId=mediaId.substr(mediaId.lastIndexOf(`/`)+1);var downloadLinkUrl=`https://www.undrr.org/media/`+mediaId+`/download?startDownload=20250516`,downloadLinkElement=document.querySelector(`.download-direct-link`);downloadLinkElement.setAttribute(`href`,downloadLinkUrl);</script>
   
 
 </body></html>

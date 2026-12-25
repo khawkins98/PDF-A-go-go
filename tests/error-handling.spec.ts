@@ -47,6 +47,15 @@ test.describe('Error Handling', () => {
     expect(preText!.length).toBeGreaterThan(0);
   });
 
+  test('Invalid PDF releases its worker after loading fails', async ({ page }) => {
+    await page.route('**/pdf-a-go-go-showcase.pdf', route => route.fulfill({
+      contentType: 'application/pdf', body: 'Invalid PDF'
+    }));
+    await page.goto('/');
+    await expect(page.locator('.pdfagogo-loading-error')).toBeVisible();
+    await expect.poll(() => page.workers().length).toBe(0);
+  });
+
   test('404 displays error', async ({ page }) => {
     // The 404 page has data-download-timeout="3000" so the HTML download handler
     // (triggered because the dev server returns HTML for 404) times out quickly
