@@ -335,6 +335,7 @@ export function showError(message, targetContainer, strings = defaultStrings) {
  * );
  *
  */
+import { readingPosition } from './readingPosition.js';
 import { RequestedPagePaint } from './requestedPagePaint.js';
 import { pageLink, linkedPage, passageLink, linkedDestination } from './pageLinks.js';
 import { setupSearchControls } from './search.js';
@@ -482,7 +483,8 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
 
   // Right section: zoom + actions
   const rightSection = toolbarSection('pdfagogo-toolbar-right');
-  const zoomIndicator = document.createElement('span');
+  const zoomIndicator = document.createElement('button');
+  zoomIndicator.type = 'button';
   zoomIndicator.className = 'pdfagogo-zoom-indicator';
   zoomIndicator.setAttribute('aria-live', 'polite');
   rightSection.appendChild(zoomIndicator);
@@ -816,7 +818,15 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
 
   // Zoom indicator - show when zoomed, hide at 100%
   const zoomIndicator = toolbar.querySelector(".pdfagogo-zoom-indicator");
-  if (zoomIndicator) zoomIndicator.style.display = "none"; // Hidden by default
+  if (zoomIndicator) {
+    zoomIndicator.style.display = "none";
+    zoomIndicator.title = t.shortcutResetZoom;
+    zoomIndicator.setAttribute("aria-label", t.shortcutResetZoom);
+    zoomIndicator.onclick = () => {
+      viewer.resetZoom();
+      container.focus({ preventScroll: true });
+    };
+  }
   viewer.on("zoom", ({ level, percentage }) => {
     if (zoomIndicator) {
       if (Math.abs(level - 1.0) < 0.01) {
@@ -824,7 +834,9 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
         zoomIndicator.style.display = "none";
       } else {
         zoomIndicator.style.display = "";
-        zoomIndicator.textContent = format(t.zoomLevel, { percent: percentage });
+        const label = format(t.zoomLevel, { percent: percentage });
+        zoomIndicator.textContent = label + ' ↺';
+        zoomIndicator.setAttribute('aria-label', label + ', ' + t.shortcutResetZoom);
       }
     }
   });
@@ -833,7 +845,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   const searchUI = setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage, resetCopy);
 
   // Keyboard navigation for accessibility
-  container.addEventListener("keydown", function (event) {
+  function onNavigationKey(event) {
     // Ctrl/Cmd+F: focus the in-viewer search input (advertised in the shortcuts
     // panel). Only intercept when a search input is present; otherwise let the
     // browser's native find run.
@@ -865,15 +877,18 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
       // No zoom in scroll mode
       event.preventDefault();
     }
-  });
+  }
+  container.addEventListener('keydown', onNavigationKey);
+  cleanupFns.push(() => container.removeEventListener('keydown', onNavigationKey));
 
   // --- Hash-based page navigation ---
   function getPageFromHash() {
     return linkedPage(container, pdf.numPages);
   }
+  const position = featureOptions.rememberPage === true ? readingPosition(instance, pdf) : null;
   if (viewer.debug && viewer.tileRenderer) {
     const defaultPage = parseInt(featureOptions.defaultPage, 10);
-    const requestedPage = getPageFromHash() ||
+    const requestedPage = getPageFromHash() || position?.page ||
       (defaultPage >= 1 && defaultPage <= pdf.numPages ? defaultPage : 1);
     viewer.tileRenderer.requestedPaint = new RequestedPagePaint(requestedPage, viewer.scrollContainer);
   }
@@ -938,6 +953,9 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     const hashPage = getPageFromHash();
     if (hashPage) {
       goToHashPage();
+    } else if (position?.page) {
+      baseSetPageByNumber(position.page);
+      setPageSource('remembered');
     } else if (featureOptions.defaultPage) {
       const defPage = parseInt(featureOptions.defaultPage, 10);
       if (!isNaN(defPage) && defPage >= 1 && defPage <= pdf.numPages) {
@@ -945,6 +963,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
         setPageSource('defaultPage');
       }
     }
+    if (position) cleanupFns.push(position.start(viewer));
   });
 
   // Listen for hash changes

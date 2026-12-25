@@ -273,6 +273,8 @@ viewer.setZoom(level, animate)  // Set zoom level (0.25-5.0)
 viewer.zoomIn()                 // Zoom in by 10%
 viewer.zoomOut()                // Zoom out by 10%
 viewer.resetZoom()              // Reset to 100%
+viewer.fitPage()                // Center the whole current page
+viewer.fitPage('width')         // Fit its width and start at the top
 viewer.getZoom()                // Get current zoom level
 
 // Rendering
@@ -329,6 +331,7 @@ Set via `data-*` attributes on the container element. No JavaScript initializati
 | `data-pdf-url` | string | `"./example.pdf"` | URL of the PDF to load |
 | `data-loading` | string | `"eager"` | Set [`lazy`](EMBEDDING.md#defer-an-offscreen-pdf) to delay automatic PDF loading until within 300 CSS pixels of the viewport |
 | `data-default-page` | number | `1` | Initial page to display |
+| `data-remember-page` | boolean | `false` | [Resume reading](EMBEDDING.md#resume-reading-on-this-device) on this device (`rememberPage` in JavaScript) |
 
 ### UI feature toggles
 
@@ -732,7 +735,7 @@ Performance thresholds for tests: Desktop < 5s initial render, Mobile < 10s (wit
 
 Read `document.querySelector('.pdfagogo-container').pdfViewer.getPerformanceMetrics()`
 after initialization with debugging enabled. The startup destination follows the viewer’s
-initial fragment, configured default page, then page 1. The measurement stays pending
+initial fragment, saved page when enabled, configured default page, then page 1. The measurement stays pending
 until a rendered PDF tile from that destination is drawn with positive opacity and
 overlaps both the viewer’s scroll area and the browser viewport in a foreground tab.
 The sample is taken on the next animation frame after observing that overlap,
@@ -790,7 +793,13 @@ sibling stays pending on its own default page.
 | `Ctrl/Cmd 0` | Reset zoom to 100% |
 | `Enter` | Activate focused element |
 
-**Note**: Keyboard zoom requires the viewer container to be focused. The container has `tabindex="0"` set automatically.
+Focus the viewer before using keyboard zoom. At any zoom level other than
+100%, activate the percentage button in the toolbar to reset zoom. Hosts can
+also [fit the current page or its width](#api-reference) after the page loads.
+Fit uses the current viewport and the same 25% to 500% range as manual zoom.
+
+With reduced motion enabled, page navigation and zoom are immediate and
+new tiles appear without fading in.
 
 ### Screen reader support
 

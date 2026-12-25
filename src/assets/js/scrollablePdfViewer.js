@@ -1098,7 +1098,7 @@ export class ScrollablePdfViewer extends EventEmitter {
     }
 
     // Keyboard zoom handlers (Ctrl + Plus/Minus) - only when PDF container is focused
-    this.app.addEventListener('keydown', (e) => {
+    this._onZoomKey = (e) => {
       if ((e.ctrlKey || e.metaKey)) {
         switch (e.key) {
           case '+':
@@ -1116,7 +1116,8 @@ export class ScrollablePdfViewer extends EventEmitter {
             break;
         }
       }
-    });
+    };
+    this.app.addEventListener('keydown', this._onZoomKey);
 
     // Touch handlers for pinch zoom
     let lastTouchDistance = 0;
@@ -1167,7 +1168,8 @@ export class ScrollablePdfViewer extends EventEmitter {
       return active === this.app || (active && this.app.contains(active));
     };
     this._onWindowWheel = (e) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
+      // A wheel handled by the reader bubbles to this fallback too.
+      if (e.defaultPrevented || !(e.ctrlKey || e.metaKey)) return;
       if (!isViewerFocused()) return;
       e.preventDefault();
       const delta = e.deltaY;
@@ -1209,17 +1211,25 @@ export class ScrollablePdfViewer extends EventEmitter {
     const oldZoom = this.zoomLevel;
     this.zoomLevel = zoom;
 
-    // Apply transform to pages container for immediate visual feedback
-    const transform = `scale(${zoom})`;
-    this.pagesContainer.style.transform = transform;
-    // Keep the left edge reachable by horizontal scrolling when magnified.
-    this.pagesContainer.style.transformOrigin = zoom > 1 ? 'left top' : 'center top';
+    // Keep the reading position stable. Scaling a long stack from its top
+    // without compensating scrollTop can move the reader hundreds of pages.
+    const scroller = this.scrollContainer;
+    const pages = this.pagesContainer;
+    const target = this.pageCanvases[this.currentPage];
+    const before = target?.getBoundingClientRect();
+    const clip = scroller.getBoundingClientRect();
+    const pinned = scroller.scrollTop > 0;
+    const center = clip.top + scroller.clientHeight / 2;
 
-    if (animate) {
-      this.pagesContainer.style.transition = 'transform 0.2s ease-out';
-      setTimeout(() => {
-        this.pagesContainer.style.transition = '';
-      }, 200);
+    // CSS controls motion at the start of the report. When scrolled, update
+    // scale and position together so intermediate frames never show other pages.
+    pages.style.transition = animate && !pinned ? '' : 'none';
+    pages.style.transformOrigin = zoom > 1 ? 'left top' : 'center top';
+    pages.style.transform = `scale(${zoom})`;
+    if (pinned && before?.height) {
+      const anchor = (center - before.top) / before.height;
+      const after = target.getBoundingClientRect();
+      scroller.scrollBy({ top: after.top + anchor * after.height - center, behavior: 'instant' });
     }
 
     // Emit zoom change event
@@ -1259,6 +1269,25 @@ export class ScrollablePdfViewer extends EventEmitter {
    */
   resetZoom() {
     this.setZoom(1.0);
+  }
+
+  /** Fit the current page inside the reader, or fill its available width. */
+  fitPage(mode = 'page') {
+    const page = this.pageCanvases[this.currentPage];
+    if (!page?.offsetWidth || !page.offsetHeight) return;
+    const scroller = this.scrollContainer;
+    // Use fractional layout dimensions to avoid clipping on narrow screens.
+    const size = getComputedStyle(page);
+    const width = scroller.clientWidth / parseFloat(size.width);
+    const height = scroller.clientHeight / parseFloat(size.height);
+    this.setZoom(mode === 'width' ? width : Math.min(width, height), false);
+    const rect = page.getBoundingClientRect();
+    const clip = scroller.getBoundingClientRect();
+    scroller.scrollBy({
+      left: rect.left - clip.left + (rect.width - scroller.clientWidth) / 2,
+      top: rect.top - clip.top + Math.min(0, (rect.height - scroller.clientHeight) / 2),
+      behavior: 'instant'
+    });
   }
 
   /**
@@ -1419,12 +1448,13 @@ export class ScrollablePdfViewer extends EventEmitter {
 
     this.scrollContainer.scrollBy({
       top: pageHeight * pages,
-      behavior: "smooth"
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
     });
   }
 
   // Change the view to show a specific page
   go_to_page(pageNum, position, behavior = 'smooth') {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) behavior = 'instant';
     const wrapper = this.pageCanvases[pageNum]?.parentElement;
     if (!wrapper) return;
 
@@ -1476,6 +1506,10 @@ export class ScrollablePdfViewer extends EventEmitter {
     if (this._resizeTimeout) {
       clearTimeout(this._resizeTimeout);
       this._resizeTimeout = null;
+    }
+    if (this._onZoomKey) {
+      this.app.removeEventListener('keydown', this._onZoomKey);
+      this._onZoomKey = null;
     }
     if (this._onWindowWheel) {
       window.removeEventListener('wheel', this._onWindowWheel);
