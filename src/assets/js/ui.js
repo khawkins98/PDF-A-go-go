@@ -579,34 +579,76 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   // Share button
   // Icons from Lucide (https://lucide.dev) - MIT License
   const shareBtn = toolbar.querySelector(".pdfagogo-share");
-  let copyPassage;
+  let copyPassage, resetCopy;
   if (shareBtn) {
     const originalHTML = shareBtn.innerHTML;
     const manualLink = document.createElement('input');
     manualLink.readOnly = true;
-    manualLink.hidden = true;
     manualLink.setAttribute('aria-label', t.copyLinkManually);
-    shareBtn.after(manualLink);
+    const fallback = document.createElement('div');
+    fallback.className = 'pdfagogo-manual-copy';
+    fallback.hidden = true;
+    const instruction = document.createElement('label');
+    instruction.textContent = t.copyLinkManually;
+    instruction.appendChild(manualLink);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = t.closeManualLink;
+    fallback.append(instruction, close);
+    toolbar.after(fallback);
+
+    let opener;
+    function dismiss() {
+      fallback.hidden = true;
+      statusRegion.textContent = '';
+      if (opener?.offsetWidth) opener.focus();
+      else shareBtn.focus();
+    }
+    close.onclick = dismiss;
+    fallback.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        dismiss();
+        event.stopPropagation();
+      } else if (event.key.startsWith('Arrow')) {
+        // Keep caret movement in the URL from navigating the PDF.
+        event.stopPropagation();
+      }
+    });
     let resetTimer;
-    const copyLink = async url => {
-      if (shareBtn.disabled) return;
+    let revision = 0;
+    resetCopy = () => {
+      // A late clipboard reply belongs to the old selection. Never refocus it.
+      if (!shareBtn.disabled && fallback.hidden && !statusRegion.textContent) return;
+      revision++;
       clearTimeout(resetTimer);
-      shareBtn.disabled = true;
+      shareBtn.disabled = false;
       shareBtn.innerHTML = originalHTML;
       shareBtn.classList.remove("copied");
       statusRegion.textContent = "";
-      manualLink.hidden = true;
+      fallback.hidden = true;
+    };
+    cleanupFns.push(resetCopy);
+    const copyLink = async (url, source = shareBtn) => {
+      if (shareBtn.disabled) return;
+      resetCopy();
+      const request = revision;
+      shareBtn.disabled = true;
       try {
         await navigator.clipboard.writeText(url);
+        if (request !== revision) return;
       } catch {
+        if (request !== revision) return;
         manualLink.value = url;
-        manualLink.hidden = false;
+        opener = source;
+        fallback.hidden = false;
         manualLink.focus();
         manualLink.select();
+        manualLink.scrollLeft = 0;
         statusRegion.textContent = t.copyLinkManually;
         return;
       } finally {
-        shareBtn.disabled = false;
+        if (request === revision) shareBtn.disabled = false;
       }
       shareBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
       shareBtn.classList.add("copied");
@@ -617,7 +659,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
       }, 1500);
     };
     shareBtn.onclick = () => copyLink(pageLink(container, currentPage).href);
-    copyPassage = passage => copyLink(passageLink(container, passage).href);
+    copyPassage = (passage, source) => copyLink(passageLink(container, passage).href, source);
   }
 
   // Download button
@@ -740,6 +782,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
 
   // Update page display and button states
   function updatePage(n) {
+    if (currentPage !== parseInt(n)) resetCopy?.();
     currentPage = parseInt(n);
     const totalPages = book.numPages();
 
@@ -787,7 +830,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   });
 
   // Initialize search controls (delegated to search module)
-  const searchUI = setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage);
+  const searchUI = setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage, resetCopy);
 
   // Keyboard navigation for accessibility
   container.addEventListener("keydown", function (event) {
@@ -859,7 +902,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     if (!destination) return;
     const { page: pageNum, passage: selector } = destination;
     baseSetPageByNumber(pageNum);
-    if (document.querySelectorAll('.pdfagogo-container').length > 1) {
+    if (selector || document.querySelectorAll('.pdfagogo-container').length > 1) {
       container.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }
     setPageSource('hash');
