@@ -126,8 +126,14 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
     showNavButtons(true);
     // Wrapping and passage links require the final set of matches.
     if (passageButton) passageButton.hidden = scanning;
+    const focused = document.activeElement;
     prevMatchBtn.disabled = scanning && current === 1;
     nextMatchBtn.disabled = scanning && current === total;
+    // Keep keyboard navigation in the toolbar at a temporary scan boundary.
+    if ((focused === prevMatchBtn && prevMatchBtn.disabled) ||
+        (focused === nextMatchBtn && nextMatchBtn.disabled)) {
+      searchBox.focus({ preventScroll: true });
+    }
   }
 
   // Navigate to a match by index, reflecting controller state into the UI.

@@ -45,6 +45,11 @@ test('read and navigate early matches without wrapping or losing the selection',
   await expect(result).toHaveText(/^1 \/ /);
   await input.press('Enter');
   await expect(result).toHaveText(/^2 \/ \d+\+$/);
+  await page.getByRole('button', { name: 'Previous match' }).press('Enter');
+  await expect(input).toBeFocused();
+  await expect(result).toHaveText(/^1 \/ /);
+  await page.keyboard.press('Enter');
+  await expect(result).toHaveText(/^2 \/ /);
   await release(page);
   await expect(result).toHaveText(/^2 \/ \d+$/);
   expect(Number((await result.innerText()).split('/')[1])).toBeGreaterThan(partial);
