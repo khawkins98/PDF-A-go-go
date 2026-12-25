@@ -13,6 +13,7 @@
 import { loadPdfWithProgress, releasePdfTask, setWorkerUrl } from "./pdfLoader.js";
 import { createLoadingBar, updateLoadingBar, removeLoadingBar, showError, setupControls } from "./ui.js";
 import { ScrollablePdfViewer } from "./scrollablePdfViewer.js";
+import { linkedDestination } from "./pageLinks.js";
 import { ViewerInstance } from "./viewerInstance.js";
 import { SearchController } from "./searchController.js";
 import { resolveStrings } from "./strings.js";
@@ -279,7 +280,65 @@ function createBookObject(pdf) {
  * @param {Object} [options] - Override options (merged with data attributes)
  * @returns {Promise<ViewerInstance>}
  */
-async function initializeContainer(container, options = {}) {
+function initializeContainer(container, options = {}) {
+  return startViewer(container, options, false);
+}
+
+// Use one set of observers for all waiting embeds. Keep them registered
+// so destroyInstance and replacement can cancel a wait just like a download.
+const waiting = new Map();
+let proximity, removal;
+
+function startLinkedViewer() {
+  for (const [container, pending] of waiting) {
+    if (linkedDestination(container, Infinity)) pending.start();
+  }
+}
+
+function waitForViewport(container, instance) {
+  const { signal } = instance.loadController;
+  return new Promise((resolve, reject) => {
+    if (!waiting.size) {
+      proximity = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) waiting.get(entry.target)?.start();
+        }
+      }, { rootMargin: '300px' });
+      removal = new MutationObserver(records => {
+        if (!records.some(record => record.removedNodes.length)) return;
+        for (const [host, pending] of waiting) {
+          if (!host.isConnected) registry.destroyInstance(pending.instance);
+        }
+      });
+      removal.observe(document, { childList: true, subtree: true });
+      window.addEventListener('hashchange', startLinkedViewer);
+    }
+
+    function cleanup() {
+      proximity.unobserve(container);
+      waiting.delete(container);
+      signal.removeEventListener('abort', cancel);
+      if (!waiting.size) {
+        removal.disconnect();
+        proximity.disconnect();
+        window.removeEventListener('hashchange', startLinkedViewer);
+      }
+    }
+    function start() {
+      cleanup();
+      resolve();
+    }
+    function cancel() {
+      cleanup();
+      reject(signal.reason);
+    }
+    waiting.set(container, { start, instance });
+    signal.addEventListener('abort', cancel);
+    proximity.observe(container);
+  });
+}
+
+async function startViewer(container, options, lazy) {
   container.classList.add('pdfagogo-container');
   if (!container.id) {
     const hosts = Array.from(document.querySelectorAll('.pdfagogo-container'));
@@ -311,6 +370,11 @@ async function initializeContainer(container, options = {}) {
 
   // Create viewer instance
   const instance = registry.createInstance(container, featureOptions);
+
+  if (lazy && typeof IntersectionObserver === 'function' && !linkedDestination(container, Infinity)) {
+    await waitForViewport(container, instance);
+    instance.loadController.signal.throwIfAborted();
+  }
 
   // Clean up any existing UI controls for this container's wrapper
   const wrapper = container.closest('.pdfagogo-viewer-wrapper');
@@ -424,7 +488,7 @@ async function initializeContainer(container, options = {}) {
   containers.forEach(container => {
 
     // Initialize asynchronously to not block the page
-    initializeContainer(container).catch((err) => {
+    startViewer(container, {}, container.dataset.loading === 'lazy').catch((err) => {
       if (err.name === "AbortError") return;
       console.error(`[PDF-A-go-go] Failed to initialize container ${container.id}:`, err);
     });
