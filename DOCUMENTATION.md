@@ -888,6 +888,8 @@ yarn build            # Production build to /dist
 
 ### Output files
 
+For a [self-hosted embed](EMBEDDING.md#hosting-and-content-security-policy), use `dist/viewer/`. It includes the three files below and their license notices.
+
 | File | Description |
 |------|-------------|
 | `dist/pdf-a-go-go.js` | Main viewer bundle (UMD) |

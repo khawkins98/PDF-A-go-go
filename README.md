@@ -24,8 +24,8 @@ Include the stylesheet and script, then point a container at your PDF:
 
 Serve the page over HTTP(S). The PDF must be on the same origin or served with
 CORS headers that allow your page to fetch it. The script initializes containers
-automatically; no JavaScript setup is needed. For self-hosting, deploy the built
-JS, CSS and worker together; see [hosting and CSP](EMBEDDING.md#hosting-and-content-security-policy).
+automatically; no JavaScript setup is needed. For self-hosting, deploy the complete
+`dist/viewer/` folder. See [hosting and CSP](EMBEDDING.md#hosting-and-content-security-policy).
 
 Existing installations can follow the [v1 upgrade notes](EMBEDDING.md#upgrading-an-existing-v1-embed).
 
@@ -70,4 +70,4 @@ build tools and browsers, preview the viewer and run the tests.
 ## Credits and license
 
 Built on [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0), with
-[Lucide](https://lucide.dev) icons (MIT). PDF-A-go-go uses the [MIT license](LICENSE).
+[Lucide](https://lucide.dev) icons ([ISC and MIT notices](licenses/Lucide.txt)). PDF-A-go-go uses the [MIT license](LICENSE).

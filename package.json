@@ -25,7 +25,7 @@
   "scripts": {
     "prepare": "git rev-parse --git-dir > /dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "dev": "webpack serve --mode development",
-    "build": "webpack --mode production",
+    "build": "webpack --mode production && node scripts/package-viewer.js",
     "test:serve": "serve dist -l 9000",
     "pretest": "yarn build",
     "test": "start-server-and-test test:serve http://localhost:9000 'playwright test'",
