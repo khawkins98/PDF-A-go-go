@@ -77,6 +77,23 @@ Each viewer gets its own state, so zoom and search in one don't affect the other
 <div id="chapter-two" class="pdfagogo-container" data-pdf-url="./chapter-2.pdf"></div>
 ```
 
+## Resume reading on this device
+
+For a long report, choose a stable, non-sensitive viewer ID and opt in to
+saving the last page. A shared page or passage link takes priority over the
+saved page, which takes priority over `data-default-page`.
+
+```html
+<div class="pdfagogo-container" id="annual-report"
+  data-pdf-url="./report.pdf" data-remember-page="true"></div>
+```
+
+By default the viewer saves nothing. When enabled, it stores the page number
+in the host origin’s `localStorage`, keyed by viewer ID and PDF fingerprint.
+This persists across visits until site data is cleared. Leave the option off
+on shared devices or when reading history is sensitive. If storage is blocked,
+the viewer follows links and otherwise opens at its configured starting page.
+
 ## Link directly to a page
 
 For a single viewer, append a one-based page number, such as

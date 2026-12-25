@@ -158,6 +158,7 @@ function getOptionsFromDataAttrs(container) {
 
   // URL and content options
   if (map.pdfUrl) opts.pdfUrl = map.pdfUrl;
+  if (map.rememberPage !== undefined) opts.rememberPage = parseBool(map.rememberPage, false);
   if (map.defaultPage) opts.defaultPage = parseInt(map.defaultPage, 10);
 
   // Appearance options

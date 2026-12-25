@@ -335,6 +335,7 @@ export function showError(message, targetContainer, strings = defaultStrings) {
  * );
  *
  */
+import { readingPosition } from './readingPosition.js';
 import { RequestedPagePaint } from './requestedPagePaint.js';
 import { pageLink, linkedPage, passageLink, linkedDestination } from './pageLinks.js';
 import { setupSearchControls } from './search.js';
@@ -871,9 +872,10 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   function getPageFromHash() {
     return linkedPage(container, pdf.numPages);
   }
+  const position = featureOptions.rememberPage === true ? readingPosition(instance, pdf) : null;
   if (viewer.debug && viewer.tileRenderer) {
     const defaultPage = parseInt(featureOptions.defaultPage, 10);
-    const requestedPage = getPageFromHash() ||
+    const requestedPage = getPageFromHash() || position?.page ||
       (defaultPage >= 1 && defaultPage <= pdf.numPages ? defaultPage : 1);
     viewer.tileRenderer.requestedPaint = new RequestedPagePaint(requestedPage, viewer.scrollContainer);
   }
@@ -938,6 +940,9 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
     const hashPage = getPageFromHash();
     if (hashPage) {
       goToHashPage();
+    } else if (position?.page) {
+      baseSetPageByNumber(position.page);
+      setPageSource('remembered');
     } else if (featureOptions.defaultPage) {
       const defPage = parseInt(featureOptions.defaultPage, 10);
       if (!isNaN(defPage) && defPage >= 1 && defPage <= pdf.numPages) {
@@ -945,6 +950,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
         setPageSource('defaultPage');
       }
     }
+    if (position) cleanupFns.push(position.start(viewer));
   });
 
   // Listen for hash changes

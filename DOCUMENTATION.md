@@ -329,6 +329,7 @@ Set via `data-*` attributes on the container element. No JavaScript initializati
 | `data-pdf-url` | string | `"./example.pdf"` | URL of the PDF to load |
 | `data-loading` | string | `"eager"` | Set [`lazy`](EMBEDDING.md#defer-an-offscreen-pdf) to delay automatic PDF loading until within 300 CSS pixels of the viewport |
 | `data-default-page` | number | `1` | Initial page to display |
+| `data-remember-page` | boolean | `false` | [Resume reading](EMBEDDING.md#resume-reading-on-this-device) on this device (`rememberPage` in JavaScript) |
 
 ### UI feature toggles
 
@@ -732,7 +733,7 @@ Performance thresholds for tests: Desktop < 5s initial render, Mobile < 10s (wit
 
 Read `document.querySelector('.pdfagogo-container').pdfViewer.getPerformanceMetrics()`
 after initialization with debugging enabled. The startup destination follows the viewer’s
-initial fragment, configured default page, then page 1. The measurement stays pending
+initial fragment, saved page when enabled, configured default page, then page 1. The measurement stays pending
 until a rendered PDF tile from that destination is drawn with positive opacity and
 overlaps both the viewer’s scroll area and the browser viewport in a foreground tab.
 The sample is taken on the next animation frame after observing that overlap,
