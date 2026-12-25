@@ -125,11 +125,23 @@ the distinct matching pages can continue to read `matchPages` on the search cont
 
 ## Hosting and content security policy
 
-For self-hosting, run `yarn build` and deploy `dist/pdf-a-go-go.js`,
-`dist/pdf-a-go-go.css` and `dist/pdf-a-go-go.worker.js` together. Keep the worker
-available beside the bundle, or configure `data-worker-url` explicitly. Serve
-from HTTP(S); opening the HTML with `file://` is not a deployment test. PDFs on
-another origin need CORS permission from that host.
+After [local setup](CONTRIBUTING.md#local-setup), run `yarn build` and copy
+the whole `dist/viewer/` folder to your site. It contains the viewer,
+stylesheet, matching PDF.js worker and license notices. Replace the folder
+as a unit on upgrades. The existing top-level build paths still work.
+
+If you publish the folder at `/assets/viewer/` and your PDF at `/report.pdf`,
+add the following to your page.
+
+```html
+<link rel="stylesheet" href="/assets/viewer/pdf-a-go-go.css">
+<script defer src="/assets/viewer/pdf-a-go-go.js"></script>
+<div class="pdfagogo-container" data-pdf-url="/report.pdf"></div>
+```
+
+Serve the page over HTTP(S). Keep the worker beside the bundle or configure
+`data-worker-url` explicitly. PDFs on another origin need CORS permission
+from that host.
 
 For a same-origin bundle, worker and PDF, start with the directives below and
 merge them with your site's policy:

@@ -53,7 +53,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
   toolbarCenter.innerHTML = '';
 
   // Build the search UI - inline in toolbar
-  // Icons from Lucide (https://lucide.dev) - MIT License
+  // Icons from Lucide (see licenses/Lucide.txt)
   const searchControls = document.createElement('div');
   searchControls.className = 'pdfagogo-search-group';
   searchControls.innerHTML = `

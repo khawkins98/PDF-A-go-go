@@ -408,7 +408,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   }
 
   // Toolbar is built with DOM APIs (rather than an HTML string) to keep the
-  // XSS surface minimal. Icons from Lucide (https://lucide.dev) - MIT License;
+  // XSS surface minimal. Icons from Lucide (see licenses/Lucide.txt);
   // the SVG markup below is static and trusted, parsed into nodes without
   // innerHTML. Wrapped in a block so these build-time locals don't collide with
   // the element lookups later in this function.
@@ -577,7 +577,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   // --- Event wiring and logic ---
 
   // Share button
-  // Icons from Lucide (https://lucide.dev) - MIT License
+  // Icons from Lucide (see licenses/Lucide.txt)
   const shareBtn = toolbar.querySelector(".pdfagogo-share");
   let copyPassage, resetCopy;
   if (shareBtn) {
@@ -676,7 +676,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   }
 
   // Fullscreen button
-  // Icons from Lucide (https://lucide.dev) - MIT License
+  // Icons from Lucide (see licenses/Lucide.txt)
   const fullscreenBtn = toolbar.querySelector('.pdfagogo-fullscreen');
   if (fullscreenBtn) {
     const fsIconEnter = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';

@@ -25,7 +25,7 @@
   "scripts": {
     "prepare": "git rev-parse --git-dir > /dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "dev": "webpack serve --mode development",
-    "build": "webpack --mode production",
+    "build": "webpack --mode production && node scripts/package-viewer.js",
     "test:serve": "serve dist -l 9000",
     "pretest": "yarn build",
     "test": "start-server-and-test test:serve http://localhost:9000 'playwright test'",
@@ -44,6 +44,7 @@
     "webpack-dev-server": "^6.4.1"
   },
   "dependencies": {
+    "events": "^3.3.0",
     "pdfjs-dist": "^6.5.438"
   },
   "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"
