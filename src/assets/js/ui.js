@@ -579,7 +579,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   // Share button
   // Icons from Lucide (https://lucide.dev) - MIT License
   const shareBtn = toolbar.querySelector(".pdfagogo-share");
-  let copyPassage;
+  let copyPassage, resetCopy;
   if (shareBtn) {
     const originalHTML = shareBtn.innerHTML;
     const manualLink = document.createElement('input');
@@ -616,17 +616,29 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
       }
     });
     let resetTimer;
-    const copyLink = async (url, source = shareBtn) => {
-      if (shareBtn.disabled) return;
+    let revision = 0;
+    resetCopy = () => {
+      // A late clipboard reply belongs to the old selection. Never refocus it.
+      if (!shareBtn.disabled && fallback.hidden && !statusRegion.textContent) return;
+      revision++;
       clearTimeout(resetTimer);
-      shareBtn.disabled = true;
+      shareBtn.disabled = false;
       shareBtn.innerHTML = originalHTML;
       shareBtn.classList.remove("copied");
       statusRegion.textContent = "";
       fallback.hidden = true;
+    };
+    cleanupFns.push(resetCopy);
+    const copyLink = async (url, source = shareBtn) => {
+      if (shareBtn.disabled) return;
+      resetCopy();
+      const request = revision;
+      shareBtn.disabled = true;
       try {
         await navigator.clipboard.writeText(url);
+        if (request !== revision) return;
       } catch {
+        if (request !== revision) return;
         manualLink.value = url;
         opener = source;
         fallback.hidden = false;
@@ -636,7 +648,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
         statusRegion.textContent = t.copyLinkManually;
         return;
       } finally {
-        shareBtn.disabled = false;
+        if (request === revision) shareBtn.disabled = false;
       }
       shareBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
       shareBtn.classList.add("copied");
@@ -770,6 +782,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
 
   // Update page display and button states
   function updatePage(n) {
+    if (currentPage !== parseInt(n)) resetCopy?.();
     currentPage = parseInt(n);
     const totalPages = book.numPages();
 
@@ -817,7 +830,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   });
 
   // Initialize search controls (delegated to search module)
-  const searchUI = setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage);
+  const searchUI = setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage, resetCopy);
 
   // Keyboard navigation for accessibility
   container.addEventListener("keydown", function (event) {

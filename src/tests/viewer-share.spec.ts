@@ -105,3 +105,44 @@ test.describe('Passage sharing on a narrow phone', () => {
     });
   }
 });
+
+test('changing the selected passage retires the previous manual link', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  const search = page.getByRole('textbox', { name: 'Search in document' });
+  await search.fill('PDF');
+  await search.press('Enter');
+  const copy = page.getByRole('button', { name: 'Copy passage link' });
+  const link = page.getByRole('textbox', { name: 'Copy the selected link manually.' });
+  await copy.click();
+  const first = await link.inputValue();
+  const next = page.getByRole('button', { name: 'Next match' });
+  await next.click();
+  await expect(link).toBeHidden();
+  await expect(next).toBeFocused();
+  await copy.click();
+  await expect(link).toBeVisible();
+  expect(await link.inputValue()).not.toBe(first);
+  await search.fill('no-such-result');
+  await expect(link).toBeHidden();
+  await expect(search).toBeFocused();
+  await expect(page.getByText('No matches', { exact: true })).toBeVisible();
+});
+
+test('late clipboard denial never overrides a newer selection', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: {
+    writeText: () => new Promise((_, reject) => {
+      (window as any).denyCopy = () => reject(new Error('Permission denied'));
+    }),
+  } }));
+  const search = page.getByRole('textbox', { name: 'Search in document' });
+  await search.fill('PDF');
+  await search.press('Enter');
+  await page.getByRole('button', { name: 'Copy passage link' }).click();
+  const next = page.getByRole('button', { name: 'Next match' });
+  await next.click();
+  await page.evaluate(() => (window as any).denyCopy());
+  await expect(next).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'Copy the selected link manually.' })).toBeHidden();
+});

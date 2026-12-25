@@ -21,9 +21,10 @@ import { defaultStrings, format } from './strings.js';
  * @param {Object} pdf - The loaded PDF.js document instance
  * @param {Function} setPageByNumber - Function to navigate to a 1-based page number
  * @param {Function} [copyPassage] - Copy the selected passage link when sharing is enabled
+ * @param {Function} [onSelectionChange] Retire a link to the previous selection
  * @returns {Object|undefined} Controls for reflecting a restored passage in the toolbar
  */
-export function setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage) {
+export function setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage, onSelectionChange) {
   // If search feature is disabled, don't render controls.
   if (!featureOptions || featureOptions.showSearch === false) {
     return;
@@ -140,6 +141,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
   // Navigate to a match by index, reflecting controller state into the UI.
   function showMatch(idx) {
     if (scanning && (idx < 0 || idx >= searchController.getMatchCount())) return;
+    onSelectionChange?.();
     const result = searchController.goToMatch(idx);
     if (!result) {
       setResultText(t.noMatches);
@@ -207,6 +209,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
 
   // Clear search state, highlights, and UI.
   function clearSearch() {
+    onSelectionChange?.();
     clearTimeout(searchTimeout);
     revision++;
     scanning = false;
@@ -257,6 +260,7 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
 
     // Live search as user types (debounced)
     searchBox.addEventListener('input', function () {
+      onSelectionChange?.();
       revision++;
       scanning = false;
       searchController.clearSearch();
