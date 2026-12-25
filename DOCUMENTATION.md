@@ -833,6 +833,9 @@ Located in `src/examples/` and `src/tests/`:
 ### Running tests
 
 ```bash
+# Check the Playwright configuration and test types
+yarn typecheck
+
 # Run all tests (builds first, starts server, runs Playwright)
 yarn test
 
@@ -875,10 +878,11 @@ The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to G
 
 1. Checkout repository
 2. Install dependencies (`yarn install --frozen-lockfile`)
-3. Install Playwright browsers (Chromium and Firefox)
-4. Build and test (`yarn test` -- builds, starts server, runs Playwright)
-5. Check bundle size (`yarn size`)
-6. On pushes to `main`, deploy `dist/` to `gh-pages` branch
+3. Type-check tests and configuration (`yarn typecheck`)
+4. Install Playwright browsers (Chromium and Firefox)
+5. Build and test (`yarn test` -- builds, starts server, runs Playwright)
+6. Check bundle size (`yarn size`)
+7. On pushes to `main`, deploy `dist/` to `gh-pages` branch
 
 ### Release checks and rollback
 
@@ -887,7 +891,7 @@ The `gh-pages.yml` workflow checks PRs targeting `main` or `v2` and deploys to G
    (v1.9.0). The successful Pages build used `gh-pages` commit `98ff399b`,
    whose deployment message identifies that source revision. Refresh these
    references before approving a cutover.
-2. From a clean checkout run `yarn install --frozen-lockfile`,
+2. From a clean checkout run `yarn install --frozen-lockfile`, `yarn typecheck`,
    `yarn playwright install --with-deps chromium firefox`, `yarn test` and
    `yarn size`. Record test counts and both gzip measurements for that SHA.
    Check the README embed and open an existing single-viewer page link in a

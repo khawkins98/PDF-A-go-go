@@ -13,6 +13,7 @@ test('scrollbar input reaches the PDF and edge wheels scroll the host', async ({
   const scroller = page.locator('.pdfagogo-scroll-container');
   const top = () => scroller.evaluate(el => el.scrollTop);
   const metrics = await scroller.evaluate(el => {
+    if (!(el instanceof HTMLElement)) throw new Error('Expected an HTML scroll container');
     const rect = el.getBoundingClientRect();
     return { left: rect.left, right: rect.right, y: rect.top + rect.height / 2,
       gutter: el.offsetWidth - el.clientWidth };

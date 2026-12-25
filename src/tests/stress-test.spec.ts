@@ -195,20 +195,26 @@ test.describe('PDF-A-go-go Large PDF Stress Tests', () => {
     
     const zoomStartTime = Date.now();
     
-    // Zoom in multiple times
-    for (let i = 0; i < 10; i++) {
-      await page.keyboard.press('Control+=');
-      await page.waitForTimeout(100);
+    // Hold Control throughout the rapid sequence, as a keyboard user would.
+    await page.keyboard.down('Control');
+    try {
+      for (let i = 0; i < 10; i++) {
+        await page.keyboard.press('=');
+        await page.waitForTimeout(100);
+      }
+      const peakZoom = await page.evaluate(() =>
+        (document.querySelector('.pdfagogo-container') as any).pdfViewer.getZoom()
+      );
+      expect(peakZoom).toBeCloseTo(2.0, 1);
+
+      for (let i = 0; i < 10; i++) {
+        await page.keyboard.press('-');
+        await page.waitForTimeout(100);
+      }
+      await page.keyboard.press('0');
+    } finally {
+      await page.keyboard.up('Control');
     }
-    
-    // Zoom out multiple times
-    for (let i = 0; i < 10; i++) {
-      await page.keyboard.press('Control+-');
-      await page.waitForTimeout(100);
-    }
-    
-    // Reset zoom
-    await page.keyboard.press('Control+0');
     await page.waitForTimeout(500);
     
     const zoomEndTime = Date.now();
@@ -220,7 +226,7 @@ test.describe('PDF-A-go-go Large PDF Stress Tests', () => {
     // Verify zoom reset worked
     const finalZoom = await page.evaluate(() => {
       const container = document.querySelector('.pdfagogo-container') as any;
-      return container?.pdfViewer?.getZoom() || 1.0;
+      return container.pdfViewer.getZoom();
     });
     
     expect(finalZoom).toBeCloseTo(1.0, 1);

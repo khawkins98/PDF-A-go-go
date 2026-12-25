@@ -39,12 +39,12 @@ let customWorkerUrl = null;
  *
  * @param {string} url - URL to the PDF.js worker script
  * @example
- * // Use a CDN-hosted worker
- * setWorkerUrl('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs');
+ * // Host the worker from the same build as the viewer
+ * setWorkerUrl('https://cdn.example.org/pdf-a-go-go.worker.js');
  *
  * @example
  * // Use a locally hosted worker
- * setWorkerUrl('/js/pdf.worker.min.mjs');
+ * setWorkerUrl('/js/pdf-a-go-go.worker.js');
  */
 export function setWorkerUrl(url) {
   customWorkerUrl = url;

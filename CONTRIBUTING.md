@@ -15,8 +15,9 @@ Open an issue at https://github.com/khawkins98/PDF-A-go-go/issues. Useful detail
 
 1. Branch from the release line you are targeting (`v2` for v2 work).
 2. Run `yarn install --frozen-lockfile` with Yarn Classic 1.22.22. Commit the updated `yarn.lock` with intentional dependency changes.
-3. `yarn test` runs the Playwright suite (it auto-runs `yarn build` first via the `pretest` hook).
-4. Open a draft PR while you iterate.
+3. Run `yarn typecheck` to check the Playwright tests and configuration.
+4. Install Chromium and Firefox with `yarn playwright install chromium firefox`. On Linux, add `--with-deps` to install missing system libraries. Run `yarn test`. The `pretest` hook builds the viewer first.
+5. Open a draft PR while you iterate.
 
 ### Git hooks
 
