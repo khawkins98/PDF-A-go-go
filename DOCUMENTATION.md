@@ -636,6 +636,11 @@ const viewer = container.pdfViewer;            // ScrollablePdfViewer (backward 
 
 ## Memory management
 
+### Display canvases
+
+After scrolling stops, distant pages release their canvas backing storage.
+Their layout stays in place. Returning to a page repaints it at the current zoom.
+
 ### Tile cache
 
 `TileManager` keeps an LRU cache of rendered tiles:
@@ -693,6 +698,7 @@ Enable `data-debug="true"` for a floating metrics overlay:
 const metrics = viewer.getPerformanceMetrics();
 // Returns:
 {
+  canvasBytes: { display: 12582912, tiles: 4194304, fullPages: 4194304, total: 20971520 },
   requestedPage: 1,                  // One-based startup destination
   requestedPagePaintMs: 305,         // From navigation time origin, null while pending
   initialRenderTime: 72,             // Placeholder setup and queuing duration in ms
@@ -704,6 +710,11 @@ const metrics = viewer.getPerformanceMetrics();
 }
 // Returns null when debug mode is disabled
 ```
+
+Use `canvasBytes.total` to compare retained canvas storage across page jumps
+or zoom levels. This estimate counts each display, tile and cached full-page
+canvas once at four bytes per backing pixel. Temporary render buffers, browser
+overhead and GPU allocations are outside the estimate.
 
 Performance thresholds for tests: Desktop < 5s initial render, Mobile < 10s (with CPU throttling).
 

@@ -489,6 +489,14 @@ export class TileRenderer {
   cleanup(currentPage, buffer = 3) {
     this.tileManager.cleanup(currentPage, this.currentTier);
 
+    for (const [index, canvas] of this.displayCanvases) {
+      if (Math.abs(index - currentPage) <= buffer) continue;
+      // Preserve CSS geometry and detach before a late tile can resize it again.
+      this.displayCanvases.delete(index);
+      canvas.width = canvas.height = 1;
+      if (this.requestedPaint?.canvas === canvas) this.requestedPaint.composite(canvas, []);
+    }
+
     if (this.debug) {
       const stats = this.tileManager.getStats();
       console.log(`[TileRenderer] Cleanup complete. Cache: ${stats.cacheSize}, Pending: ${stats.pendingCount}`);
@@ -510,6 +518,25 @@ export class TileRenderer {
   clearAll() {
     this.tileManager.cache.clear();
     this.tileManager.clearQueue();
+  }
+
+  /**
+   * Estimate retained RGBA backing storage, excluding temporary render buffers
+   * and browser/GPU overhead. Count a shared canvas only in its first category.
+   */
+  estimateCanvasBytes(displays) {
+    const seen = new Set();
+    function bytes(canvas) {
+      if (!canvas || seen.has(canvas)) return 0;
+      seen.add(canvas);
+      return canvas.width * canvas.height * 4;
+    }
+
+    let display = 0, tiles = 0, fullPages = 0;
+    for (const canvas of displays) display += bytes(canvas);
+    for (const entry of this.tileManager.cache.cache.values()) tiles += bytes(entry.canvas);
+    for (const entry of this.tileManager.fullPageCache.values()) fullPages += bytes(entry.canvas);
+    return { display, tiles, fullPages, total: display + tiles + fullPages };
   }
 
   /**

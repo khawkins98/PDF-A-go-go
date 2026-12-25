@@ -1,223 +1,78 @@
-/**
- * Memory and performance tests for PDF-A-go-go
- *
- * This test measures memory usage, render times, and performance
- * characteristics of the tile-based rendering system.
- */
+import { expect, test, type Page } from '@playwright/test';
 
-import { test, expect, Page } from '@playwright/test';
+const MiB = 1024 * 1024;
 
-interface MemoryMetrics {
-  canvasMemoryMB: number;
-  canvasCount: number;
-  maxCanvasSize: { width: number; height: number };
-  tilesRendered: number;
-  cacheSize: number;
-  currentTier: number;
-  currentZoom: number;
-}
-
-async function getMemoryMetrics(page: Page): Promise<MemoryMetrics> {
-  return await page.evaluate(() => {
-    const canvases = document.querySelectorAll('.pdfagogo-page-canvas');
-    let totalPixels = 0;
-    let maxCanvasSize = { width: 0, height: 0 };
-
-    canvases.forEach(canvas => {
-      const c = canvas as HTMLCanvasElement;
-      totalPixels += c.width * c.height;
-      if (c.width > maxCanvasSize.width) {
-        maxCanvasSize.width = c.width;
-        maxCanvasSize.height = c.height;
-      }
-    });
-
-    const container = document.querySelector('.pdfagogo-container') as any;
-    const tileStats = container?.pdfViewer?.tileRenderer?.getStats() || {};
-
-    return {
-      canvasMemoryMB: (totalPixels * 4) / (1024 * 1024),
-      canvasCount: canvases.length,
-      maxCanvasSize,
-      tilesRendered: tileStats.tilesRendered || 0,
-      cacheSize: tileStats.cacheSize || 0,
-      currentTier: tileStats.currentTier || 0,
-      currentZoom: tileStats.currentZoom || 1,
-    };
+// Compare the viewer's estimate with the actual backing sizes in the document.
+async function snapshot(page: Page) {
+  return page.locator('#pdfagogo-container').evaluate(host => {
+    const { canvasBytes, requestedPagePaintMs } = (host as any).pdfViewer.getPerformanceMetrics();
+    const canvases = Array.from(host.querySelectorAll<HTMLCanvasElement>('.pdfagogo-page-canvas'));
+    const display = canvases.reduce((sum, c) => sum + c.width * c.height * 4, 0);
+    return { ...canvasBytes, requestedPagePaintMs, measuredDisplay: display };
   });
 }
 
-test.describe('Memory and Performance', () => {
-  test('Memory usage at different zoom levels', async ({ page }) => {
-    await page.goto('http://localhost:9000/tests/test-small.html#pdf-page-1');
-    await page.waitForSelector('.pdfagogo-page-canvas', { timeout: 30000 });
-    await page.click('.pdfagogo-container');
-    await page.waitForTimeout(2000);
-
-    console.log('\n========== MEMORY AT DIFFERENT ZOOM LEVELS ==========\n');
-
-    const zoomLevels = [
-      { name: '50%', keys: ['Minus', 'Minus', 'Minus', 'Minus', 'Minus'] },
-      { name: '100%', keys: ['Digit0'] },
-      { name: '150%', keys: ['Equal', 'Equal', 'Equal', 'Equal', 'Equal'] },
-      { name: '200%', keys: ['Equal', 'Equal', 'Equal', 'Equal', 'Equal'] },
-    ];
-
-    const results: { zoom: string; metrics: MemoryMetrics }[] = [];
-
-    for (const zoom of zoomLevels) {
-      // Reset to 100% first
-      await page.keyboard.down('Control');
-      await page.keyboard.press('Digit0');
-      await page.keyboard.up('Control');
-      await page.waitForTimeout(500);
-
-      // Apply zoom
-      await page.keyboard.down('Control');
-      for (const key of zoom.keys) {
-        await page.keyboard.press(key);
-        await page.waitForTimeout(100);
-      }
-      await page.keyboard.up('Control');
-      await page.waitForTimeout(1000);
-
-      const metrics = await getMemoryMetrics(page);
-      results.push({ zoom: zoom.name, metrics });
-
-      console.log(`${zoom.name} Zoom:`);
-      console.log(`  Canvas Memory: ${metrics.canvasMemoryMB.toFixed(2)}MB`);
-      console.log(`  Max Canvas: ${metrics.maxCanvasSize.width}x${metrics.maxCanvasSize.height}`);
-      console.log(`  Canvas Count: ${metrics.canvasCount}`);
-      console.log(`  Tiles Rendered: ${metrics.tilesRendered}`);
-      console.log(`  Cache Size: ${metrics.cacheSize}`);
-      console.log(`  Current Tier: ${metrics.currentTier}`);
-      console.log(`  Actual Zoom: ${(metrics.currentZoom * 100).toFixed(0)}%`);
-      console.log('');
+// These fixture pages contain dark text. A placeholder or a blank white
+// composite can be visible and have its final dimensions before the PDF paints.
+async function expectInk(page: Page, number: number) {
+  const canvas = page.locator(`canvas.pdfagogo-page-canvas[data-page="${number}"]`);
+  await expect(canvas).toBeInViewport();
+  await expect.poll(() => canvas.evaluate((source: HTMLCanvasElement) => {
+    const sample = document.createElement('canvas');
+    sample.width = sample.height = 192;
+    const ctx = sample.getContext('2d')!;
+    ctx.drawImage(source, 0, 0, 192, 192);
+    const pixels = ctx.getImageData(0, 0, 192, 192).data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] && Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) < 160) return true;
     }
+    return false;
+  })).toBe(true);
+}
 
-    // Assert memory stays reasonable across zoom levels
-    for (const result of results) {
-      expect(result.metrics.canvasMemoryMB).toBeLessThan(100);
-    }
-  });
+test('retained canvas storage stays bounded and a distant page repaints on return', async ({ page }) => {
+  await page.goto('/stress-test-large-pdf.html');
+  await expect(page.locator('.pdfagogo-page-total')).toHaveText('827');
+  await expectInk(page, 1);
+  await expect.poll(async () => (await snapshot(page)).requestedPagePaintMs).toBeGreaterThan(0);
+  const initial = await snapshot(page);
+  expect(initial.display).toBe(initial.measuredDisplay);
+  expect(initial.tiles).toBeGreaterThan(0);
+  expect(initial.fullPages).toBeGreaterThan(0);
+  expect(initial.total).toBe(initial.display + initial.tiles + initial.fullPages);
+  expect(initial.total).toBeLessThan(50 * MiB);
 
-  test('Large document performance (827 pages)', async ({ page }) => {
-    console.log('\n========== LARGE DOCUMENT PERFORMANCE ==========\n');
+  const input = page.locator('.pdfagogo-goto-page');
+  for (const number of [21, 41, 61, 81, 101, 1]) {
+    await input.fill(String(number));
+    await input.press('Enter');
+    await expectInk(page, number);
+    // Allow idle cleanup to run. The two rendered pages and nearby placeholders
+    // use about 60 MiB on the default Chromium viewport at DPR 1.
+    await expect.poll(async () => (await snapshot(page)).total).toBeLessThan(100 * MiB);
+  }
+  const final = await snapshot(page);
+  expect(final.measuredDisplay).toBe(final.display);
+  expect(final.requestedPagePaintMs).toBe(initial.requestedPagePaintMs);
+  console.log({ initial, final });
+});
 
-    const startTime = Date.now();
-    await page.goto('http://localhost:9000/stress-test-large-pdf.html');
-    await page.waitForSelector('.pdfagogo-page-canvas', { timeout: 60000 });
-    const loadTime = Date.now() - startTime;
-
-    await page.waitForTimeout(3000); // Let it settle
-
-    // Get initial metrics
-    const initialMetrics = await getMemoryMetrics(page);
-    const pageCount = await page.evaluate(() => {
-      const container = document.querySelector('.pdfagogo-container') as any;
-      return container?.pdfViewer?.pageCount || 0;
-    });
-
-    console.log(`Document Load Time: ${loadTime}ms`);
-    console.log(`Page Count: ${pageCount}`);
-    console.log(`Canvas Count: ${initialMetrics.canvasCount}`);
-    console.log(`Canvas Memory: ${initialMetrics.canvasMemoryMB.toFixed(2)}MB`);
-    console.log(`Tiles in Cache: ${initialMetrics.cacheSize}`);
-    console.log(`Tiles Rendered: ${initialMetrics.tilesRendered}`);
-    console.log(`Current Tier: ${initialMetrics.currentTier}`);
-
-    // Scroll performance
-    console.log(`\nScroll Performance:`);
-    const scrollStart = Date.now();
-
-    // Scroll through 20 pages
-    for (let i = 0; i < 20; i++) {
-      await page.evaluate(() => {
-        const container = document.querySelector('.pdfagogo-pages-container');
-        if (container) {
-          container.scrollTop += 800;
-        }
-      });
-      await page.waitForTimeout(100);
-    }
-
-    const scrollTime = Date.now() - scrollStart;
-    console.log(`  20 Page Scroll: ${scrollTime}ms`);
-    console.log(`  Avg per page: ${(scrollTime / 20).toFixed(2)}ms`);
-
-    // Final memory check
-    const finalMetrics = await getMemoryMetrics(page);
-
-    console.log(`\nAfter Scrolling:`);
-    console.log(`  Canvas Memory: ${finalMetrics.canvasMemoryMB.toFixed(2)}MB`);
-    console.log(`  Tiles in Cache: ${finalMetrics.cacheSize}`);
-
-    // Assertions
-    expect(pageCount).toBe(827);
-    expect(initialMetrics.canvasMemoryMB).toBeLessThan(50); // Should be very efficient
-    expect(finalMetrics.canvasMemoryMB).toBeLessThan(50);
-  });
-
-  test('Scroll and zoom responsiveness', async ({ page }) => {
-    await page.goto('http://localhost:9000/tests/test-small.html#pdf-page-1');
-    await page.waitForSelector('.pdfagogo-page-canvas', { timeout: 30000 });
-    await page.click('.pdfagogo-container');
-    await page.waitForTimeout(2000);
-
-    console.log('\n========== SCROLL AND ZOOM RESPONSIVENESS ==========\n');
-
-    // Measure scroll performance
-    const scrollStart = Date.now();
-    for (let i = 0; i < 5; i++) {
-      await page.evaluate(() => {
-        const container = document.querySelector('.pdfagogo-pages-container');
-        if (container) {
-          container.scrollTop += 500;
-        }
-      });
-      await page.waitForTimeout(200);
-    }
-    for (let i = 0; i < 5; i++) {
-      await page.evaluate(() => {
-        const container = document.querySelector('.pdfagogo-pages-container');
-        if (container) {
-          container.scrollTop -= 500;
-        }
-      });
-      await page.waitForTimeout(200);
-    }
-    const scrollDuration = Date.now() - scrollStart;
-
-    // Measure zoom performance
-    const zoomStart = Date.now();
-    await page.keyboard.down('Control');
-    await page.keyboard.press('Equal');
-    await page.keyboard.press('Equal');
-    await page.keyboard.up('Control');
-    await page.waitForTimeout(500);
-
-    await page.keyboard.down('Control');
-    await page.keyboard.press('Minus');
-    await page.keyboard.press('Minus');
-    await page.keyboard.up('Control');
-    await page.waitForTimeout(500);
-
-    await page.keyboard.down('Control');
-    await page.keyboard.press('Digit0');
-    await page.keyboard.up('Control');
-    await page.waitForTimeout(500);
-    const zoomDuration = Date.now() - zoomStart;
-
-    const metrics = await getMemoryMetrics(page);
-
-    console.log(`Scroll (10 operations): ${scrollDuration}ms`);
-    console.log(`Zoom (in/out/reset): ${zoomDuration}ms`);
-    console.log(`Final Memory: ${metrics.canvasMemoryMB.toFixed(2)}MB`);
-    console.log(`Tiles in Cache: ${metrics.cacheSize}`);
-
-    // Assertions - operations should complete in reasonable time
-    expect(scrollDuration).toBeLessThan(5000);
-    expect(zoomDuration).toBeLessThan(3000);
-    expect(metrics.canvasMemoryMB).toBeLessThan(100);
-  });
+test('zooming changes backing resolution without losing the visible page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/stress-test-large-pdf.html');
+  await expectInk(page, 1);
+  const host = page.locator('#pdfagogo-container');
+  const width = () => host.locator('.pdfagogo-page-canvas').first().evaluate((el: HTMLCanvasElement) => el.width);
+  const original = await width();
+  for (const zoom of [0.5, 1, 1.5, 2, 1]) {
+    await host.evaluate((el: any, level) => el.pdfViewer.setZoom(level, false), zoom);
+    if (zoom < 1) await expect.poll(width).toBeLessThan(original);
+    else if (zoom === 2) await expect.poll(width).toBeGreaterThan(original);
+    else await expect.poll(width).toBe(original);
+    await expectInk(page, 1);
+    const sample = await snapshot(page);
+    expect(sample.measuredDisplay).toBe(sample.display);
+    expect(sample.total).toBeLessThan(100 * MiB);
+    console.log({ zoom, sample });
+  }
 });

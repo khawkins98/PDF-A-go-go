@@ -628,9 +628,6 @@ export class ScrollablePdfViewer extends EventEmitter {
 
             // Initialize page in tile renderer
             this.tileRenderer.initializePage(ndx, targetWidth, height).then(() => {
-              // Set the display canvas
-              this.tileRenderer.setDisplayCanvas(ndx, canvas);
-
               // Render text layer
               this._renderTextLayer(ndx, pg, targetWidth, height);
 
@@ -639,6 +636,9 @@ export class ScrollablePdfViewer extends EventEmitter {
           });
         });
       }
+
+      // Cleanup detaches distant display buffers while preserving page metadata.
+      this.tileRenderer.setDisplayCanvas(ndx, canvas);
 
       // Trigger tile rendering for this page (immediate for initial render)
       this.tileRenderer.renderVisiblePages(new Set([ndx + 1]), {}, true);
@@ -952,7 +952,8 @@ export class ScrollablePdfViewer extends EventEmitter {
     // pdfDocument), so tile-based cleanup is the only path.
     if (this.tileRenderer) {
       const currentPage = Math.floor((start + end) / 2) - 1; // 0-based
-      this.tileRenderer.cleanup(currentPage, this.isMobile ? 2 : 3);
+      const radius = Math.ceil((end - start) / 2);
+      this.tileRenderer.cleanup(currentPage, radius + (this.isMobile ? 2 : 3));
 
       if (this.debug) {
         const stats = this.tileRenderer.getStats();
@@ -1323,6 +1324,7 @@ export class ScrollablePdfViewer extends EventEmitter {
     const avgHighResTime = Object.values(this.metrics.highResUpgradeTimes).reduce((a, b) => a + b, 0) / this.metrics.totalHighResUpgrades;
 
     return {
+      canvasBytes: this.tileRenderer?.estimateCanvasBytes(Object.values(this.pageCanvases)) ?? null,
       requestedPage: this.tileRenderer?.requestedPaint?.page ?? null,
       requestedPagePaintMs: this.tileRenderer?.requestedPaint?.time ?? null,
       initialRenderTime: this.metrics.initialRenderEnd - this.metrics.initialRenderStart,
