@@ -33,17 +33,19 @@ Commit the updated `yarn.lock` with intentional dependency changes.
 
 ### Git hooks
 
-`yarn install` sets `core.hooksPath` to `.githooks`, enabling the tracked commit
-message check. It rejects AI/agent co-author trailers and generated-attribution
-footers while allowing human co-authors. To enable it manually:
+`yarn install` sets `core.hooksPath` to `.githooks` for this repository. This
+replaces the default hook lookup, so personal hooks in `.git/hooks` and Husky
+hooks will no longer run here. To enable the tracked hooks manually, run
+`git config core.hooksPath .githooks`.
 
-```sh
-git config core.hooksPath .githooks
-```
+- [pre-commit](.githooks/pre-commit) runs `git diff --cached --check`. Fix any
+  reported whitespace errors or conflict markers and stage your changes again.
+- [commit-msg](.githooks/commit-msg) checks the subject and flags automated
+  attribution footers. Keep human co-author credits.
 
-This replaces Git's normal `.git/hooks` lookup; existing personal hooks or Husky
-will not run while that path is configured. Read [the hook](.githooks/commit-msg)
-for its exact matching rules.
+Neither hook edits your files. CI checks the PR title and whitespace, runs
+`yarn tsc` and checks local Markdown links and heading anchors. To check links
+locally, run `node scripts/check-links.js` after staging new files.
 
 ## Documentation homes
 
@@ -67,8 +69,16 @@ The CLAUDE.md file is the canonical list. The most important ones:
 
 ## Branch and commit style
 
-- Branches: descriptive, e.g. `chore/cleanup-and-yarn-migration`, `fix/double-spread-mode`.
-- Commits: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`) — match recent history.
+Choose a descriptive branch name such as `fix/double-spread-mode`. Use
+Conventional Commits for commit subjects and PR titles, for example
+`fix(search): highlight the selected match`. The scope is optional. Add
+`!` before the colon for a breaking change.
+
+The [subject check](scripts/check-message.js) accepts `build`, `chore`, `ci`,
+`docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`.
+Git-generated merge, revert and autosquash subjects are allowed locally.
+The PR title becomes the default squash commit subject. In the description,
+explain what changes for readers or contributors and how you checked it.
 
 ## Review
 
