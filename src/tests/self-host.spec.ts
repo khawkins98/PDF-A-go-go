@@ -10,7 +10,7 @@ test('a standalone host can serve the viewer folder and its own PDF', async ({ p
     'pdf-a-go-go.worker.js', 'pdf-a-go-go.worker.js.LICENSE.txt'
   ]);
   const notices = readFileSync('dist/viewer/NOTICES.txt', 'utf8');
-  for (const file of ['LICENSE', 'licenses/Lucide.txt', 'node_modules/pdfjs-dist/LICENSE']) {
+  for (const file of ['LICENSE', 'licenses/Lucide.txt', 'node_modules/pdfjs-dist/LICENSE', 'node_modules/events/LICENSE', 'node_modules/webpack/LICENSE']) {
     expect(notices).toContain(readFileSync(file, 'utf8'));
   }
 
