@@ -37,6 +37,7 @@ export const defaultStrings = {
   nextMatch: 'Next match', // aria-label
   nextMatchTitle: 'Next (Enter)', // title
   noMatches: 'No matches',
+  searchFailed: 'Search failed',
   searchCounter: '{current} / {total}', // e.g. "3 / 10"
 
   // Live-region announcements
