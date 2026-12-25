@@ -108,8 +108,6 @@ const dev = Object.assign({}, base, {
     open: true,
     // Disable HMR - use full page reload instead (better for HTML/CSS changes)
     hot: false,
-    // Allow connections from any host (needed for external tools/testing)
-    allowedHosts: 'all',
     // Full page reload when files change
     liveReload: true,
   },
