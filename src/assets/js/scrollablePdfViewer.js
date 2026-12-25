@@ -1098,7 +1098,7 @@ export class ScrollablePdfViewer extends EventEmitter {
     }
 
     // Keyboard zoom handlers (Ctrl + Plus/Minus) - only when PDF container is focused
-    this.app.addEventListener('keydown', (e) => {
+    this._onZoomKey = (e) => {
       if ((e.ctrlKey || e.metaKey)) {
         switch (e.key) {
           case '+':
@@ -1116,7 +1116,8 @@ export class ScrollablePdfViewer extends EventEmitter {
             break;
         }
       }
-    });
+    };
+    this.app.addEventListener('keydown', this._onZoomKey);
 
     // Touch handlers for pinch zoom
     let lastTouchDistance = 0;
@@ -1167,7 +1168,8 @@ export class ScrollablePdfViewer extends EventEmitter {
       return active === this.app || (active && this.app.contains(active));
     };
     this._onWindowWheel = (e) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
+      // A wheel handled by the reader bubbles to this fallback too.
+      if (e.defaultPrevented || !(e.ctrlKey || e.metaKey)) return;
       if (!isViewerFocused()) return;
       e.preventDefault();
       const delta = e.deltaY;
@@ -1504,6 +1506,10 @@ export class ScrollablePdfViewer extends EventEmitter {
     if (this._resizeTimeout) {
       clearTimeout(this._resizeTimeout);
       this._resizeTimeout = null;
+    }
+    if (this._onZoomKey) {
+      this.app.removeEventListener('keydown', this._onZoomKey);
+      this._onZoomKey = null;
     }
     if (this._onWindowWheel) {
       window.removeEventListener('wheel', this._onWindowWheel);

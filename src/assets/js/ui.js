@@ -845,7 +845,7 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
   const searchUI = setupSearchControls(container, featureOptions, viewer, book, pdf, setPageByNumber, copyPassage, resetCopy);
 
   // Keyboard navigation for accessibility
-  container.addEventListener("keydown", function (event) {
+  function onNavigationKey(event) {
     // Ctrl/Cmd+F: focus the in-viewer search input (advertised in the shortcuts
     // panel). Only intercept when a search input is present; otherwise let the
     // browser's native find run.
@@ -877,7 +877,9 @@ export function setupControls(container, featureOptions, viewer, book, pdf, inst
       // No zoom in scroll mode
       event.preventDefault();
     }
-  });
+  }
+  container.addEventListener('keydown', onNavigationKey);
+  cleanupFns.push(() => container.removeEventListener('keydown', onNavigationKey));
 
   // --- Hash-based page navigation ---
   function getPageFromHash() {

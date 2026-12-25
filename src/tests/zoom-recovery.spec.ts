@@ -56,3 +56,31 @@ test('reduced motion navigates immediately and the host can fit page or width', 
     else expect(rect.left + rect.right).toBeLessThan(3);
   }
 });
+
+test('replacing a viewer keeps one working set of keyboard and wheel controls', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const reader = page.locator('#pdfagogo-container');
+  await expect(reader.locator('.pdfagogo-page-total')).toHaveText('3');
+  await reader.evaluate(async host => {
+    await (window as any).pdfagogo.default.initializeContainer(host);
+  });
+  const canvas = reader.locator('canvas[data-page="1"]');
+  await expect(canvas).toBeVisible();
+  await reader.scrollIntoViewIfNeeded();
+  await reader.focus();
+  await page.keyboard.press('Control+Equal');
+  await expect(reader.getByRole('button', { name: /110%.*reset zoom/i })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(reader.locator('canvas[data-page="2"]')).toBeInViewport();
+  expect(errors).toEqual([]);
+
+  await reader.locator('.pdfagogo-scroll-container').hover();
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  await expect(reader.getByRole('button', { name: /120%.*reset zoom/i })).toBeVisible();
+  expect(errors).toEqual([]);
+});
