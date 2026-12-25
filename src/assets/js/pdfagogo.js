@@ -10,7 +10,7 @@
  * @see {@link https://github.com/khawkins98/PDF-A-go-go|GitHub Repository}
  */
 
-import { loadPdfWithProgress, setWorkerUrl } from "./pdfLoader.js";
+import { loadPdfWithProgress, releasePdfTask, setWorkerUrl } from "./pdfLoader.js";
 import { createLoadingBar, updateLoadingBar, removeLoadingBar, showError, setupControls } from "./ui.js";
 import { ScrollablePdfViewer } from "./scrollablePdfViewer.js";
 import { ViewerInstance } from "./viewerInstance.js";
@@ -37,6 +37,10 @@ class ViewerRegistry {
    * @returns {ViewerInstance}
    */
   createInstance(container, options = {}) {
+    // A replacement may reuse either an element or its ID after a DOM swap.
+    this.destroyInstance(container);
+    const id = options.id || container.id;
+    if (id) this.destroyInstance(id);
     const instance = new ViewerInstance(container, options);
     this.instances.set(instance.id, instance);
     return instance;
@@ -73,7 +77,7 @@ class ViewerRegistry {
     }
 
     if (instance) {
-      this.instances.delete(instance.id);
+      if (this.instances.get(instance.id) === instance) this.instances.delete(instance.id);
       instance.destroy();
     }
   }
@@ -343,10 +347,16 @@ async function initializeContainer(container, options = {}) {
       },
       {
         container: container,
+        signal: instance.loadController.signal,
         downloadTimeout: parseInt(container.dataset.downloadTimeout, 10) || 30000
       }
     );
 
+    // Destruction can also race the final promise resolution.
+    if (instance.destroyed) {
+      await releasePdfTask(loadedPdf.loadingTask);
+      throw instance.loadController.signal.reason;
+    }
     instance.setPdf(loadedPdf);
 
     // Create book object
@@ -387,6 +397,7 @@ async function initializeContainer(container, options = {}) {
 
     return instance;
   } catch (err) {
+    if (instance.destroyed) throw instance.loadController.signal.reason;
     showError("Failed to load PDF: " + err, container, featureOptions.strings);
     throw err;
   }
@@ -414,6 +425,7 @@ async function initializeContainer(container, options = {}) {
 
     // Initialize asynchronously to not block the page
     initializeContainer(container).catch((err) => {
+      if (err.name === "AbortError") return;
       console.error(`[PDF-A-go-go] Failed to initialize container ${container.id}:`, err);
     });
   });

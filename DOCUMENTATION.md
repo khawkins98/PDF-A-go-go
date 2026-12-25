@@ -291,21 +291,23 @@ viewer.on('zoom', ({ level, percentage }) => {})
 
 ### Accessing viewer instances
 
+For a script-tag embed, use the container ID to look up the viewer. Destroy
+the instance before removing its container from the page.
+
 ```javascript
-// Via container element
-const container = document.getElementById('viewer1');
-const instance = container._pdfagogoInstance;
-const viewer = container.pdfViewer;  // backward-compatible shortcut
+const { registry } = pdfagogo.default;
+const instance = registry.getInstance('viewer1');
+const allInstances = registry.getAllInstances();
 
-// Via registry
-import pdfagogo from 'pdf-a-go-go';
-const instance = pdfagogo.default.registry.getInstance('viewer1');
-const allInstances = pdfagogo.default.registry.getAllInstances();
-
-// Destroy
-pdfagogo.default.registry.destroyInstance('viewer1');
-pdfagogo.default.registry.destroyAll();
+// When unmounting this viewer
+registry.destroyInstance('viewer1');
 ```
+
+Calling `initializeContainer` again on the same element or ID replaces the
+previous viewer. If you destroy or replace a viewer while it loads, its pending
+initialization promise rejects with `AbortError`. Handle that cancellation
+separately from a document load failure. Use `registry.destroyAll()` to
+remove all viewers.
 
 ## Configuration options
 

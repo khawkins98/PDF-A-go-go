@@ -152,7 +152,12 @@ export function setupSearchControls(container, featureOptions, viewer, book, pdf
     const request = ++revision;
     showNavButtons(false);
     setResultText('...');
-    await searchController.search(query.toLowerCase());
+    try {
+      await searchController.search(query.toLowerCase());
+    } catch {
+      if (request === revision && instance.isValid()) setResultText(t.searchFailed);
+      return;
+    }
     if (request !== revision || searchController.getLastQuery() !== query.toLowerCase()) return;
     if (searchController.hasMatches()) {
       showMatch(0);

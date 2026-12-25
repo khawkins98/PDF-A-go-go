@@ -36,6 +36,7 @@ export const locales = {
     nextMatch: 'Nächster Treffer',
     nextMatchTitle: 'Nächster Treffer (Enter)',
     noMatches: 'Keine Treffer',
+    searchFailed: 'Suche fehlgeschlagen',
     searchCounter: '{current} / {total}',
     pageAnnouncement: 'Seite {current} von {total}',
     zoomLevel: '{percent} %',

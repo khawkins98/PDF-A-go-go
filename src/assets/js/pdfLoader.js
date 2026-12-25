@@ -151,9 +151,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
  * @param {string} url - The URL to probe
  * @returns {Promise<string|null>} The content-type header, or null if unknown
  */
-async function probeContentType(url) {
+async function probeContentType(url, signal) {
   try {
-    const headResponse = await fetch(url, { method: 'HEAD' });
+    const headResponse = await fetch(url, { method: 'HEAD', signal });
     if (headResponse.ok) {
       const headType = headResponse.headers.get('content-type');
       // Only trust HEAD when it gives a *definitive* answer (clearly HTML or
@@ -171,7 +171,7 @@ async function probeContentType(url) {
   }
 
   try {
-    const getResponse = await fetch(url);
+    const getResponse = await fetch(url, { signal });
     return getResponse.headers.get('content-type');
   } catch (err) {
     // If we can't determine the content type at all, assume it's a PDF and
@@ -184,7 +184,9 @@ export async function loadPdfWithProgress(url, onProgress, options = {}) {
   try {
     // Probe the content type first (HEAD, with GET fallback) so a genuine PDF
     // isn't downloaded twice.
-    const contentType = await probeContentType(url);
+    const { signal } = options;
+    const contentType = await probeContentType(url, signal);
+    signal?.throwIfAborted();
 
     // If it's HTML content, handle it with HTMLDownloadHandler
     if (contentType && contentType.includes('text/html')) {
@@ -198,13 +200,14 @@ export async function loadPdfWithProgress(url, onProgress, options = {}) {
       handler.initialize(options.container);
 
       // Get the PDF blob from the handler
-      const pdfBlob = await handler.handleHTMLDownload(url);
+      const pdfBlob = await handler.handleHTMLDownload(url, signal);
+      signal?.throwIfAborted();
 
       // Create a URL from the blob
       const pdfUrl = URL.createObjectURL(pdfBlob);
 
       try {
-        return await loadDocument(pdfUrl, onProgress);
+        return await loadDocument(pdfUrl, onProgress, signal);
       } finally {
         // Clean up the blob URL
         URL.revokeObjectURL(pdfUrl);
@@ -212,9 +215,9 @@ export async function loadPdfWithProgress(url, onProgress, options = {}) {
     }
 
     // If it's a PDF or other content, load directly with PDF.js
-    return loadDocument(url, onProgress);
+    return loadDocument(url, onProgress, signal);
   } catch (error) {
-    console.error('Error loading PDF:', error);
+    if (!options.signal?.aborted) console.error('Error loading PDF:', error);
     throw error;
   }
 }
@@ -230,15 +233,25 @@ export async function releasePdfTask(task) {
   }
 }
 
-async function loadDocument(url, onProgress) {
+async function loadDocument(url, onProgress, signal) {
   const task = pdfjsLib.getDocument({ url });
   if (onProgress) {
     task.onProgress = ({ loaded, total }) => onProgress(loaded && total ? loaded / total : null);
   }
+  // PDF.js can leave task.promise pending when the network request is
+  // destroyed. Settle the caller even if the server never responds.
+  let abort;
   try {
-    return await task.promise;
+    if (!signal) return await task.promise;
+    const cancelled = new Promise((_, reject) => {
+      abort = () => reject(signal.reason);
+      signal.addEventListener('abort', abort, { once: true });
+    });
+    return await Promise.race([task.promise, cancelled]);
   } catch (error) {
     await releasePdfTask(task);
     throw error;
+  } finally {
+    signal?.removeEventListener('abort', abort);
   }
 }

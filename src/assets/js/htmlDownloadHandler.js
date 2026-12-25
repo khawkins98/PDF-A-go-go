@@ -211,7 +211,8 @@ export class HTMLDownloadHandler extends EventTarget {
    *   handler.removeEventListener('progress', progressHandler);
    * }
    */
-  async handleHTMLDownload(url) {
+  async handleHTMLDownload(url, signal) {
+    signal?.throwIfAborted();
     if (!this.container) {
       throw new Error('Handler must be initialized with a container before use');
     }
@@ -220,10 +221,13 @@ export class HTMLDownloadHandler extends EventTarget {
       console.log('[HTMLDownloadHandler] Starting HTML download handling for:', url);
     }
 
+    let downloadTimeout, cancel;
+    const requests = new AbortController();
     return new Promise((resolve, reject) => {
+      cancel = () => reject(signal.reason);
+      signal?.addEventListener('abort', cancel, { once: true });
       // Set up timeout for the entire download process
-      const downloadTimeout = setTimeout(() => {
-        this.cleanup();
+      downloadTimeout = setTimeout(() => {
         reject(new Error(`Download timeout after ${this.downloadTimeout}ms - no redirect detected`));
       }, this.downloadTimeout);
 
@@ -246,6 +250,7 @@ export class HTMLDownloadHandler extends EventTarget {
           // Perform HEAD request to check content type without downloading full content
           const headResponse = await fetch(urlToCheck, {
             method: 'HEAD',
+            signal: requests.signal,
             credentials: this.preserveCookies ? 'include' : 'omit'
           });
 
@@ -257,7 +262,7 @@ export class HTMLDownloadHandler extends EventTarget {
           // Check if content type indicates PDF
           if (contentType && contentType.toLowerCase().includes('pdf')) {
             clearTimeout(downloadTimeout);
-            this.downloadPDF(urlToCheck).then(resolve).catch(reject);
+            this.downloadPDF(urlToCheck, requests.signal).then(resolve, reject);
             return true;
           }
         } catch (error) {
@@ -270,6 +275,7 @@ export class HTMLDownloadHandler extends EventTarget {
 
       // Create a proxy iframe that will intercept redirects
       const proxyFrame = document.createElement('iframe');
+      this.proxyFrame = proxyFrame;
       proxyFrame.style.display = 'none';
       document.body.appendChild(proxyFrame);
 
@@ -405,18 +411,14 @@ export class HTMLDownloadHandler extends EventTarget {
       proxyFrame.contentDocument.close();
 
       // Listen for messages from the proxy iframe
-      const messageHandler = async (event) => {
-        console.log('messageHandler', event.data);
-        if (event.data.type === 'potentialPdfUrl') {
-            console.log('potentialPdfUrl', event.data.url, event.data.source);
-          const isPdf = await checkUrlAndDownload(event.data.url);
-          if (isPdf) {
-            window.removeEventListener('message', messageHandler);
-            proxyFrame.remove();
-          }
+      this.messageHandler = async event => {
+        if (event.source !== proxyFrame.contentWindow || event.data?.type !== 'potentialPdfUrl') return;
+        if (await checkUrlAndDownload(event.data.url)) {
+          window.removeEventListener('message', this.messageHandler);
+          proxyFrame.remove();
         }
       };
-      window.addEventListener('message', messageHandler);
+      window.addEventListener('message', this.messageHandler);
 
       // Create the main iframe
       this.iframe = document.createElement('iframe');
@@ -436,6 +438,11 @@ export class HTMLDownloadHandler extends EventTarget {
       };
 
       this.container.appendChild(this.iframe);
+    }).finally(() => {
+      clearTimeout(downloadTimeout);
+      signal?.removeEventListener('abort', cancel);
+      requests.abort();
+      this.cleanup();
     });
   }
 
@@ -462,13 +469,14 @@ export class HTMLDownloadHandler extends EventTarget {
    *
    * @private
    */
-  async downloadPDF(url) {
+  async downloadPDF(url, signal) {
     if (this.enableLogging) {
       console.log('[HTMLDownloadHandler] Downloading PDF from:', url);
     }
 
     try {
       const response = await fetch(url, {
+        signal,
         credentials: this.preserveCookies ? 'include' : 'omit'
       });
 
@@ -494,11 +502,9 @@ export class HTMLDownloadHandler extends EventTarget {
         }
       }
 
-      this.cleanup();
       return blob;
-    } catch (error) {
-      this.cleanup();
-      throw error;
+    } finally {
+      if (!signal) this.cleanup();
     }
   }
 
@@ -537,13 +543,10 @@ export class HTMLDownloadHandler extends EventTarget {
       }
     }
 
-    // Remove any proxy iframes that might still exist
-    const proxyFrames = document.querySelectorAll('iframe[data-pdfagogo-proxy]');
-    proxyFrames.forEach(frame => {
-      if (frame.parentNode) {
-        frame.parentNode.removeChild(frame);
-      }
-    });
+    if (this.messageHandler) window.removeEventListener('message', this.messageHandler);
+    this.messageHandler = null;
+    this.proxyFrame?.remove();
+    this.proxyFrame = null;
 
     if (this.enableLogging) {
       console.log('[HTMLDownloadHandler] Cleanup completed');
