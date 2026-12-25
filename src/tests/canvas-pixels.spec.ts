@@ -51,5 +51,54 @@ for (const limit of [undefined, 1_000_000]) {
     const usage = await storage();
     expect(usage.fullPages).toBeLessThanOrEqual(2 * budget * 4);
     expect(usage.tiles).toBeLessThanOrEqual(2 * budget * 4);
+
+    const input = host.getByRole('textbox', { name: 'Search in document' });
+    await input.fill('beacon across');
+    await input.press('Enter');
+    // Match begins at (48, 124) in the 612 × 792 Courier fixture.
+    await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => {
+      const ctx = el.getContext('2d')!;
+      const y = Math.round(el.height * (1 - 130 / 792));
+      const row = ctx.getImageData(0, y, el.width, 1).data;
+      for (let i = 0; i < row.length; i += 4) {
+        if (row[i] > 200 && row[i + 1] > 200 && row[i + 2] < 60) {
+          return Math.abs(i / 4 / el.width - 48 / 612) < 0.005;
+        }
+      }
+      return false;
+    })).toBe(true);
   });
 }
+
+test.describe('maximum zoom', () => {
+  test.use({ viewport: { width: 750, height: 950 }, deviceScaleFactor: 1 });
+
+  test('a distant page paints its last row when first visited at 500%', async ({ page }) => {
+    await page.route('**/host', route => route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><link rel="stylesheet" href="/pdf-a-go-go.css">
+        <script defer src="/pdf-a-go-go.js"></script>
+        <div id="report" class="pdfagogo-container" data-pdf-url="/example_large.pdf"
+          style="width:733px"></div>`
+    }));
+    await page.goto('/host');
+    const host = page.locator('#report');
+    await expect(host.locator('.pdfagogo-page-total')).toHaveText('827');
+    await expect(host.locator('.pdfagogo-text-layer[data-page="1"]')).toHaveText(/\S/);
+    const first = host.locator('canvas[data-page="1"]');
+    await host.evaluate((el: any) => el.pdfViewer.setZoom(5, false));
+    await expect.poll(() => first.evaluate((el: HTMLCanvasElement) => el.width / el.clientWidth)).toBeGreaterThan(3);
+    await host.evaluate((el: any) => el.pdfViewer.goToPage(101, undefined, 'instant'));
+    const target = host.locator('canvas[data-page="101"]');
+    await expect(target).toBeInViewport();
+    await expect.poll(() => target.evaluate((el: HTMLCanvasElement) => {
+      const sample = document.createElement('canvas');
+      sample.width = 512;
+      sample.height = 128;
+      const ctx = sample.getContext('2d')!;
+      ctx.drawImage(el, 0, el.height * 0.8, el.width, el.height * 0.2, 0, 0, 512, 128);
+      const pixels = ctx.getImageData(0, 0, 512, 128).data;
+      return pixels.some((channel, i) => i % 4 === 0 && pixels[i + 3] && channel < 160);
+    })).toBe(true);
+  });
+});

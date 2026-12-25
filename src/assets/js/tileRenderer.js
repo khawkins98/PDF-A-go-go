@@ -255,15 +255,14 @@ export class TileRenderer {
 
       const meta = this.pageMetadata.get(pageIndex);
 
-      // For now, render all tiles for visible pages
-      // In a full implementation, we'd calculate which tiles are actually visible
-      // based on scroll position and zoom
+      // Request the whole visible page in zoomed CSS pixels. getVisibleTiles
+      // divides by zoom to convert the viewport back to page coordinates.
       const tiles = this.tileManager.getVisibleTiles(
         pageIndex,
         0, // scrollX within page
         0, // scrollY within page
-        meta.width,
-        meta.height,
+        meta.width * this.currentZoom,
+        meta.height * this.currentZoom,
         this.currentZoom,
         1 // buffer
       );
