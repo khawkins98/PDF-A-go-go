@@ -58,6 +58,7 @@ export class ViewerInstance {
 
     /** @type {boolean} Whether this instance has been destroyed */
     this.destroyed = false;
+    this.loadController = new AbortController();
 
     /** @type {string|null} Current theme name */
     this.theme = options.theme || null;
@@ -145,6 +146,7 @@ export class ViewerInstance {
     if (this.destroyed) return;
 
     this.destroyed = true;
+    this.loadController.abort();
 
     // Run UI-layer cleanup (removes document/window listeners added by setupControls)
     if (typeof this._uiCleanup === 'function') {
