@@ -8,6 +8,8 @@
  * @version 2.0.0
  */
 
+import { releasePdfTask } from "./pdfLoader.js";
+
 /**
  * Represents a single PDF viewer instance with isolated state.
  *
@@ -193,21 +195,9 @@ export class ViewerInstance {
       this.viewer = null;
     }
 
-    // Clear PDF document. The viewer's destroy() may already have destroyed
-    // the underlying PDF.js document, so guard against a double-destroy.
-    if (this.pdf) {
-      if (typeof this.pdf.destroy === 'function') {
-        try {
-          // destroy() returns a promise; the viewer may already have destroyed
-          // this document, so swallow both synchronous throws and async
-          // rejections rather than leaking an unhandled rejection.
-          Promise.resolve(this.pdf.destroy()).catch(() => {});
-        } catch (e) {
-          // already destroyed by the viewer — safe to ignore
-        }
-      }
-      this.pdf = null;
-    }
+    // Also cover partial initialization where the viewer was never created.
+    releasePdfTask(this.pdf?.loadingTask);
+    this.pdf = null;
 
     // Clear book reference
     this.book = null;

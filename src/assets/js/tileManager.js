@@ -8,6 +8,8 @@
  * - Supports multiple resolution tiers for different zoom levels
  */
 
+import { releasePdfTask } from "./pdfLoader.js";
+
 /**
  * Resolution tiers for different zoom levels.
  * Each tier defines the render scale for optimal quality/memory trade-off.
@@ -1009,19 +1011,7 @@ export class TileManager {
     }
     this.pageInfo.clear();
 
-    // Destroy the PDF document if provided
-    if (pdfDocument && typeof pdfDocument.destroy === 'function') {
-      try {
-        pdfDocument.destroy();
-        if (this.debug) {
-          console.log('[TileManager] PDF document destroyed');
-        }
-      } catch (err) {
-        if (this.debug) {
-          console.warn('[TileManager] pdfDocument.destroy() failed:', err);
-        }
-      }
-    }
+    releasePdfTask(pdfDocument?.loadingTask);
 
     // Clear highlights
     this._highlights = {};

@@ -21,6 +21,8 @@
  * @see {@link https://github.com/khawkins98/PDF-A-go-go|GitHub Repository}
  */
 
+import { releasePdfTask } from "./pdfLoader.js";
+
 import { pageAnchor } from './pageLinks.js';
 import { orderTaggedText } from "./taggedText.js";
 import EventEmitter from "events";
@@ -1453,7 +1455,7 @@ export class ScrollablePdfViewer extends EventEmitter {
   /**
    * Destroy the viewer and release all resources.
    * Should be called when the viewer is being removed from the DOM or the page is unloading.
-   * This properly releases PDF.js resources including calling pdfDocument.destroy().
+   * This properly releases PDF.js resources including the document loading task.
    */
   destroy() {
     if (this.debug) {
@@ -1505,18 +1507,8 @@ export class ScrollablePdfViewer extends EventEmitter {
     if (this.tileRenderer) {
       this.tileRenderer.destroy();
       this.tileRenderer = null;
-    } else if (this.pdfDocument && typeof this.pdfDocument.destroy === 'function') {
-      // If no tile renderer, still destroy the PDF document
-      try {
-        this.pdfDocument.destroy();
-        if (this.debug) {
-          console.log('[PDF-A-go-go] PDF document destroyed');
-        }
-      } catch (err) {
-        if (this.debug) {
-          console.warn('[PDF-A-go-go] pdfDocument.destroy() failed:', err);
-        }
-      }
+    } else {
+      releasePdfTask(this.pdfDocument?.loadingTask);
     }
     this.pdfDocument = null;
 

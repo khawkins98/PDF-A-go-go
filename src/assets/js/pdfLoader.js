@@ -203,21 +203,8 @@ export async function loadPdfWithProgress(url, onProgress, options = {}) {
       // Create a URL from the blob
       const pdfUrl = URL.createObjectURL(pdfBlob);
 
-      // Load the PDF with PDF.js
-      const loadingTask = pdfjsLib.getDocument({ url: pdfUrl });
-      if (onProgress && loadingTask.onProgress !== undefined) {
-        loadingTask.onProgress = function (progressData) {
-          if (progressData && progressData.loaded && progressData.total) {
-            onProgress(progressData.loaded / progressData.total);
-          } else {
-            onProgress(null); // Indeterminate
-          }
-        };
-      }
-
       try {
-        const pdf = await loadingTask.promise;
-        return pdf;
+        return await loadDocument(pdfUrl, onProgress);
       } finally {
         // Clean up the blob URL
         URL.revokeObjectURL(pdfUrl);
@@ -225,19 +212,33 @@ export async function loadPdfWithProgress(url, onProgress, options = {}) {
     }
 
     // If it's a PDF or other content, load directly with PDF.js
-    const loadingTask = pdfjsLib.getDocument({ url });
-    if (onProgress && loadingTask.onProgress !== undefined) {
-      loadingTask.onProgress = function (progressData) {
-        if (progressData && progressData.loaded && progressData.total) {
-          onProgress(progressData.loaded / progressData.total);
-        } else {
-          onProgress(null); // Indeterminate
-        }
-      };
-    }
-    return loadingTask.promise;
+    return loadDocument(url, onProgress);
   } catch (error) {
     console.error('Error loading PDF:', error);
+    throw error;
+  }
+}
+
+// PDF.js 6 owns the worker on the loading task. Nested teardown paths
+// can reach the same task, which marks itself destroyed synchronously.
+export async function releasePdfTask(task) {
+  if (!task || task.destroyed) return;
+  try {
+    await task.destroy();
+  } catch (error) {
+    console.warn('[PDF-A-go-go] Could not release PDF worker', error);
+  }
+}
+
+async function loadDocument(url, onProgress) {
+  const task = pdfjsLib.getDocument({ url });
+  if (onProgress) {
+    task.onProgress = ({ loaded, total }) => onProgress(loaded && total ? loaded / total : null);
+  }
+  try {
+    return await task.promise;
+  } catch (error) {
+    await releasePdfTask(task);
     throw error;
   }
 }
