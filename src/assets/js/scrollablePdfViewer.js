@@ -389,6 +389,7 @@ export class ScrollablePdfViewer extends EventEmitter {
         debug: this.debug,
         isMobile: this.isMobile,
         tileSize: this.isMobile ? 256 : 512,
+        maxCanvasPixels: options.maxCanvasPixels,
         maxFullPageCacheSize: options.fullpageCacheSize,
       });
 
@@ -1457,6 +1458,10 @@ export class ScrollablePdfViewer extends EventEmitter {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) behavior = 'instant';
     const wrapper = this.pageCanvases[pageNum]?.parentElement;
     if (!wrapper) return;
+
+    // Finish any zoom transition before measuring the destination. Otherwise
+    // the remaining scale change moves a distant page out of view after the jump.
+    this.pagesContainer.style.transition = 'none';
 
     // Scroll the internal container only, avoiding automatic window scroll on page load
     const containerRect = this.scrollContainer.getBoundingClientRect();
