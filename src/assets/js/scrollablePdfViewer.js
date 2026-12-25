@@ -279,6 +279,10 @@ export class ScrollablePdfViewer extends EventEmitter {
     /** @type {Array<number>} LRU tracking for text layers (page indices, oldest first) */
     this.textLayerOrder = [];
 
+    // Device detection and optimization settings
+    /** @type {boolean} Whether the device is detected as mobile */
+    this.isMobile = window.innerWidth <= 768;
+
     /** @type {number} Maximum number of text layers to keep (configurable) */
     this.maxTextLayers = options.textLayerCacheSize || (this.isMobile ? 5 : 10);
 
@@ -290,10 +294,6 @@ export class ScrollablePdfViewer extends EventEmitter {
 
     /** @type {TileRenderer|null} Tile-based renderer instance */
     this.tileRenderer = null;
-
-    // Device detection and optimization settings
-    /** @type {boolean} Whether the device is detected as mobile */
-    this.isMobile = window.innerWidth <= 768;
 
     // Create main scroll container
     /** @type {HTMLElement} Main scrolling container element */
@@ -482,8 +482,6 @@ export class ScrollablePdfViewer extends EventEmitter {
     this.app.appendChild(offscreenContainer);
 
     // First pass: Create placeholder canvases for all pages
-    const pageSetupPromises = [];
-
     if (this.debug) {
       console.log(`[PDF-A-go-go Debug] Creating ${this.pageCount} page placeholders...`);
     }
@@ -529,6 +527,7 @@ export class ScrollablePdfViewer extends EventEmitter {
       // Yield control back to browser between batches (except last batch)
       if (batch < totalBatches - 1) {
         await new Promise(resolve => setTimeout(resolve, 0));
+        if (!this.app) return;
       }
     }
 
@@ -536,11 +535,9 @@ export class ScrollablePdfViewer extends EventEmitter {
       console.log(`[PDF-A-go-go Debug] Created ${Object.keys(this.pageCanvases).length} page canvases`);
     }
 
-    // Wait for all page dimensions to be calculated
-    await Promise.all(pageSetupPromises);
-
     // Get typical page dimensions from the first page for accurate placeholder sizing
     await this._calculatePlaceholderDimensions();
+    if (!this.app) return;
 
     // Move all prepared pages to the visible container at once
     while (offscreenContainer.firstChild) {
@@ -602,7 +599,16 @@ export class ScrollablePdfViewer extends EventEmitter {
       const targetWidth = this._getPageWidth();
 
       // Initialize page in tile renderer if not already done
-      if (!this.tileRenderer.pageMetadata.has(ndx)) {
+      const metadata = this.tileRenderer.pageMetadata.get(ndx);
+      if (metadata) {
+        // Text may have been evicted while the page geometry stayed cached.
+        const layer = this.textLayers[ndx];
+        if (layer && !layer.hasChildNodes() && metadata.pdfPage) {
+          this._renderTextLayer(ndx, metadata.pdfPage, metadata.width, metadata.height);
+        } else if (layer?.hasChildNodes()) {
+          this._updateTextLayerLRU(ndx);
+        }
+      } else {
         await new Promise((resolve, reject) => {
           this.book.getPage(ndx, (err, pg) => {
             if (err) {
@@ -975,6 +981,8 @@ export class ScrollablePdfViewer extends EventEmitter {
   async _handleResize() {
     this.isMobile = window.innerWidth <= 768;
 
+    this.maxTextLayers = this.options.textLayerCacheSize || (this.isMobile ? 5 : 10);
+
     // Update dimensions for all pages
     const resizePromises = [];
 
@@ -1011,6 +1019,7 @@ export class ScrollablePdfViewer extends EventEmitter {
     return new Promise((resolve) => {
       // Get first page to calculate typical aspect ratio
       this.book.getPage(0, (err, firstPage) => {
+        if (!this.app) return resolve();
         if (err) {
           console.warn('Could not get first page for dimension calculation:', err);
           resolve();

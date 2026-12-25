@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
+  page.on('pageerror', error => { throw error; });
   await page.route('**/host', route => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html><link rel="stylesheet" href="/pdf-a-go-go.css">
@@ -51,4 +52,15 @@ test('reinitializing the same container replaces the viewer and releases both wo
   await page.evaluate(() => (window as any).pdfagogo.default.registry.destroyAll());
   await expect.poll(() => page.workers().length).toBe(0);
   await expect(page.locator('#report')).toBeEmpty();
+});
+
+test('destroying a viewer waiting for an HTML redirect removes its frames and settles the load', async ({ page }) => {
+  await page.route('**/waiting', route => route.fulfill({ contentType: 'text/html', body: 'Waiting for report' }));
+  const outcome = page.evaluate(() => (window as any).pdfagogo.default
+    .initializeContainer(document.getElementById('report'), { pdfUrl: '/waiting' })
+    .then(() => 'loaded', (err: Error) => err.name));
+  await expect(page.frameLocator('#report iframe').locator('body')).toHaveText('Waiting for report');
+  await page.evaluate(() => (window as any).pdfagogo.default.registry.destroyInstance('report'));
+  await expect(page.locator('iframe')).toHaveCount(0);
+  expect(await outcome).toBe('AbortError');
 });

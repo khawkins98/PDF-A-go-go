@@ -200,7 +200,7 @@ export async function loadPdfWithProgress(url, onProgress, options = {}) {
       handler.initialize(options.container);
 
       // Get the PDF blob from the handler
-      const pdfBlob = await handler.handleHTMLDownload(url);
+      const pdfBlob = await handler.handleHTMLDownload(url, signal);
       signal?.throwIfAborted();
 
       // Create a URL from the blob
