@@ -848,8 +848,9 @@ yarn playwright test src/tests/zoom.spec.ts  # Terminal 2
 
 ### Build commands
 
+Complete [local setup](CONTRIBUTING.md#local-setup) first.
+
 ```bash
-yarn install --frozen-lockfile  # Install the locked dependencies
 yarn dev              # Dev server on port 9000 with live reload
 yarn dev --allowed-hosts preview.example.com  # Allow a specific development proxy
 yarn build            # Production build to /dist

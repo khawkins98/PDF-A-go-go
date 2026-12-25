@@ -13,10 +13,23 @@ Open an issue at https://github.com/khawkins98/PDF-A-go-go/issues. Useful detail
 
 ## Proposing changes
 
-1. Branch from the release line you are targeting (`v2` for v2 work).
-2. Use Node.js 22.18+ and run `yarn install --frozen-lockfile` with Yarn Classic 1.22.22. Commit the updated `yarn.lock` with intentional dependency changes.
-3. `yarn test` runs the Playwright suite (it auto-runs `yarn build` first via the `pretest` hook).
-4. Open a draft PR while you iterate.
+Branch from `main` for current v2 work. Open a draft PR while you iterate.
+
+### Local setup
+
+Use Node.js 22.18 or later in the 22.x series, or Node.js 24 or newer, with
+Yarn Classic 1.22.22. From the repository root, run
+
+```sh
+yarn install --frozen-lockfile
+yarn playwright install --with-deps chromium firefox
+```
+
+Run `yarn dev` to preview the viewer at <http://localhost:9000>. Stop the dev
+server before running `yarn test`, which builds the viewer and starts its own
+server on the same port. Run `yarn size` after the build to check bundle limits.
+
+Commit the updated `yarn.lock` with intentional dependency changes.
 
 ### Git hooks
 
