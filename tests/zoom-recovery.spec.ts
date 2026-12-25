@@ -44,10 +44,12 @@ test('reduced motion navigates immediately and the host can fit page or width', 
   for (const mode of ['page', 'width']) {
     const rect = await reader.evaluate((host: any, mode) => {
       host.pdfViewer.fitPage(mode);
-      const clip = host.querySelector('.pdfagogo-scroll-container').getBoundingClientRect();
+      const scroller = host.querySelector('.pdfagogo-scroll-container');
+      // The visible area excludes native scrollbars.
+      const clip = scroller.getBoundingClientRect();
       const page = host.querySelector('canvas[data-page="20"]').getBoundingClientRect();
-      return { top: page.top - clip.top, bottom: clip.bottom - page.bottom,
-        left: page.left - clip.left, right: clip.right - page.right };
+      return { top: page.top - clip.top, bottom: clip.top + scroller.clientHeight - page.bottom,
+        left: page.left - clip.left, right: clip.left + scroller.clientWidth - page.right };
     }, mode);
     expect(rect.left).toBeGreaterThan(-2);
     expect(rect.right).toBeGreaterThan(-2);

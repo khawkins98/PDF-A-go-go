@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectInk } from './viewer-performance';
 
 const MiB = 1024 * 1024;
 
@@ -12,26 +13,8 @@ async function snapshot(page: Page) {
   });
 }
 
-// These fixture pages contain dark text. A placeholder or a blank white
-// composite can be visible and have its final dimensions before the PDF paints.
-async function expectInk(page: Page, number: number) {
-  const canvas = page.locator(`canvas.pdfagogo-page-canvas[data-page="${number}"]`);
-  await expect(canvas).toBeInViewport();
-  await expect.poll(() => canvas.evaluate((source: HTMLCanvasElement) => {
-    const sample = document.createElement('canvas');
-    sample.width = sample.height = 192;
-    const ctx = sample.getContext('2d')!;
-    ctx.drawImage(source, 0, 0, 192, 192);
-    const pixels = ctx.getImageData(0, 0, 192, 192).data;
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i + 3] && Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) < 160) return true;
-    }
-    return false;
-  })).toBe(true);
-}
-
 test('retained canvas storage stays bounded and a distant page repaints on return', async ({ page }) => {
-  await page.goto('/stress-test-large-pdf.html');
+  await page.goto('/stress-test-large-pdf?debug');
   await expect(page.locator('.pdfagogo-page-total')).toHaveText('827');
   await expectInk(page, 1);
   await expect.poll(async () => (await snapshot(page)).requestedPagePaintMs).toBeGreaterThan(0);
@@ -59,7 +42,7 @@ test('retained canvas storage stays bounded and a distant page repaints on retur
 
 test('zooming changes backing resolution without losing the visible page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/stress-test-large-pdf.html');
+  await page.goto('/stress-test-large-pdf?debug');
   await expectInk(page, 1);
   const host = page.locator('#pdfagogo-container');
   const width = () => host.locator('.pdfagogo-page-canvas').first().evaluate((el: HTMLCanvasElement) => el.width);
@@ -82,7 +65,7 @@ test('zooming changes backing resolution without losing the visible page', async
 });
 
 test('late PDF pages do not refill evicted buffers after a rapid jump', async ({ page }) => {
-  await page.goto('/stress-test-large-pdf.html');
+  await page.goto('/stress-test-large-pdf?debug');
   await expectInk(page, 1);
   // Hold real PDF.js responses until the reader has left these pages.
   const gate = await page.evaluateHandle(() => {
