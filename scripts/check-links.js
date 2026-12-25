@@ -1,9 +1,15 @@
 // Check the inline links and ATX headings used in this repository's Markdown.
 const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
-const { dirname, join } = require('node:path');
+const { dirname, join } = require('node:path/posix');
 
 function checkLinks(files, read) {
+  const targets = new Set(files);
+  for (const file of files) {
+    for (let dir = dirname(file); !targets.has(dir); dir = dirname(dir)) {
+      targets.add(dir);
+    }
+  }
   const anchors = new Map();
   const links = [];
   const errors = [];
@@ -21,7 +27,8 @@ function checkLinks(files, read) {
       if (fence) continue;
       const heading = line.match(/^ {0,3}#{1,6}\s+(.+)/);
       if (heading) {
-        const base = heading[1].trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-');
+        const label = heading[1].trim().replace(/\s+#+$/, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+        const base = label.toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-');
         let id = base;
         for (let n = 1; ids.has(id); n++) id = base + '-' + n;
         ids.add(id);
@@ -38,8 +45,9 @@ function checkLinks(files, read) {
     const location = file + ':' + line + ' ' + href;
     try {
       const name = decodeURIComponent(path.split('?')[0]);
-      const target = !name ? file : name.startsWith('/') ? name.slice(1) : join(dirname(file), name);
-      if (!files.has(target)) errors.push(location + ' (missing file)');
+      const base = name.startsWith('/') ? '.' : dirname(file);
+      const target = name ? join(base, name).replace(/\/$/, '') : file;
+      if (!targets.has(target)) errors.push(location + ' (missing file)');
       else if (fragment && anchors.has(target) && !anchors.get(target).has(decodeURIComponent(fragment))) {
         errors.push(location + ' (missing heading)');
       }

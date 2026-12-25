@@ -44,7 +44,7 @@ hooks will no longer run here. To enable the tracked hooks manually, run
   attribution footers. Keep human co-author credits.
 
 Neither hook edits your files. CI checks the PR title and whitespace, runs
-`yarn tsc` and checks local Markdown links and heading anchors. To check links
+`yarn tsc` and checks inline links to local files, directories and Markdown headings. To check links
 locally, run `node scripts/check-links.js` after staging new files.
 
 ## Documentation homes
