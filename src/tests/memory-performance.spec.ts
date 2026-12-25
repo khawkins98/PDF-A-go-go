@@ -63,9 +63,13 @@ test('zooming changes backing resolution without losing the visible page', async
   await expectInk(page, 1);
   const host = page.locator('#pdfagogo-container');
   const width = () => host.locator('.pdfagogo-page-canvas').first().evaluate((el: HTMLCanvasElement) => el.width);
+  const displayedWidth = () => host.locator('.pdfagogo-page-canvas').first()
+    .evaluate(el => el.getBoundingClientRect().width);
   const original = await width();
+  const originalDisplay = await displayedWidth();
   for (const zoom of [0.5, 1, 1.5, 2, 1]) {
     await host.evaluate((el: any, level) => el.pdfViewer.setZoom(level, false), zoom);
+    await expect.poll(async () => await displayedWidth() / originalDisplay).toBeCloseTo(zoom, 2);
     if (zoom < 1) await expect.poll(width).toBeLessThan(original);
     else if (zoom === 2) await expect.poll(width).toBeGreaterThan(original);
     else await expect.poll(width).toBe(original);
@@ -75,4 +79,46 @@ test('zooming changes backing resolution without losing the visible page', async
     expect(sample.total).toBeLessThan(100 * MiB);
     console.log({ zoom, sample });
   }
+});
+
+test('late PDF pages do not refill evicted buffers after a rapid jump', async ({ page }) => {
+  await page.goto('/stress-test-large-pdf.html');
+  await expectInk(page, 1);
+  // Hold real PDF.js responses until the reader has left these pages.
+  const gate = await page.evaluateHandle(() => {
+    const pdf = (window as any).pdfagogo.default.registry.getInstance('pdfagogo-container').pdf;
+    const getPage = pdf.getPage.bind(pdf);
+    let release!: () => void;
+    const paused = new Promise<void>(resolve => { release = resolve; });
+    const waiting = new Set<number>();
+    pdf.getPage = async (n: number) => {
+      const result = await getPage(n);
+      if (n >= 18 && n < 100) {
+        waiting.add(n);
+        await paused;
+      }
+      return result;
+    };
+    return { waiting, release };
+  });
+  const input = page.locator('.pdfagogo-goto-page');
+  for (const n of [21, 41, 61, 81, 101]) {
+    await input.fill(String(n));
+    await input.press('Enter');
+    if (n < 100) await expect.poll(() => gate.evaluate((g, num) => g.waiting.has(num), n)).toBe(true);
+  }
+  await expectInk(page, 101);
+  // The initial display buffer shrinking signals idle cleanup.
+  await expect.poll(() => page.locator('.pdfagogo-page-canvas').first()
+    .evaluate((c: HTMLCanvasElement) => c.width)).toBeLessThan(100);
+  await gate.evaluate(async g => {
+    g.release();
+    // Flush page promise continuations and the next composite.
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  });
+  await expectInk(page, 101);
+  expect((await snapshot(page)).total).toBeLessThan(100 * MiB);
+  await input.fill('21');
+  await input.press('Enter');
+  await expectInk(page, 21);
 });

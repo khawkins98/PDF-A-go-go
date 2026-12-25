@@ -595,10 +595,10 @@ export class ScrollablePdfViewer extends EventEmitter {
     const startTime = this.debug ? performance.now() : 0;
 
     try {
-      // Get target dimensions
-      const targetWidth = this._getPageWidth();
-
-      // Initialize page in tile renderer if not already done
+      // Either PDF lookup can finish after a scroll or teardown. Don't
+      // repopulate buffers or text layers for a page the reader has left.
+      const stillVisible = () => this.tileRenderer && this._visiblePages.has(ndx + 1);
+      if (!stillVisible()) return callback?.();
       const metadata = this.tileRenderer.pageMetadata.get(ndx);
       if (metadata) {
         // Text may have been evicted while the page geometry stayed cached.
@@ -609,32 +609,22 @@ export class ScrollablePdfViewer extends EventEmitter {
           this._updateTextLayerLRU(ndx);
         }
       } else {
-        await new Promise((resolve, reject) => {
-          this.book.getPage(ndx, (err, pg) => {
-            if (err) {
-              reject(err);
-              return;
-            }
-
-            const aspect = pg.width / pg.height;
-            const height = targetWidth / aspect;
-
-            // Set wrapper and canvas CSS dimensions
-            const wrapper = canvas.parentElement;
-            wrapper.style.width = targetWidth + "px";
-            wrapper.style.height = height + "px";
-            canvas.style.width = targetWidth + "px";
-            canvas.style.height = height + "px";
-
-            // Initialize page in tile renderer
-            this.tileRenderer.initializePage(ndx, targetWidth, height).then(() => {
-              // Render text layer
-              this._renderTextLayer(ndx, pg, targetWidth, height);
-
-              resolve();
-            }).catch(reject);
-          });
+        const pg = await new Promise((resolve, reject) => {
+          this.book.getPage(ndx, (err, page) => err ? reject(err) : resolve(page));
         });
+        if (!stillVisible()) return callback?.();
+
+        const targetWidth = this._getPageWidth();
+        const height = targetWidth / (pg.width / pg.height);
+        const wrapper = canvas.parentElement;
+        wrapper.style.width = targetWidth + "px";
+        wrapper.style.height = height + "px";
+        canvas.style.width = targetWidth + "px";
+        canvas.style.height = height + "px";
+
+        await this.tileRenderer.initializePage(ndx, targetWidth, height);
+        if (!stillVisible()) return callback?.();
+        this._renderTextLayer(ndx, pg, targetWidth, height);
       }
 
       // Cleanup detaches distant display buffers while preserving page metadata.
