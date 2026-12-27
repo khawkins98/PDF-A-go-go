@@ -17,8 +17,9 @@ Branch from `main` for current v2 work. Open a draft PR while you iterate.
 
 ### Local setup
 
-Use Node.js 22.18 or later in the 22.x series, or Node.js 24 or newer, with
-Yarn Classic 1.22.22. From the repository root, run
+Use Node.js 26 and Yarn Classic 1.22.22 to match CI. The locked dependencies
+allow Node.js 22.x starting at 22.18, 24.x, and 26 or later.
+From the repository root, run
 
 ```sh
 yarn install --frozen-lockfile
