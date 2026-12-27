@@ -22,7 +22,7 @@ jobs:
         run: git diff --check HEAD^ HEAD
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '26'
       - name: Check PR title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
